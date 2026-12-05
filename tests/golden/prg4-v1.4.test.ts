@@ -112,14 +112,14 @@ describe("PRG-4 (v1.4.0) Golden Acceptance Suite (PM-702 veribrain doctor)", () 
       repository: { url: string };
       dependencies: Record<string, string>;
     };
-    expect(pkg.version).toBe("1.4.0");
+    expect(pkg.version).toBe("1.5.0");
     expect(pkg.bin.veribrain).toBe("dist/cli.js");
     expect(pkg.repository.url).toBe("git+https://github.com/neverbeenthemayor/veribrain.git");
     expect(Object.keys(pkg.dependencies).sort()).toEqual(["@modelcontextprotocol/sdk", "zod"]);
 
     const verRes = runDistCli(["--version"], REPO_ROOT);
     expect(verRes.status).toBe(EXIT_OK);
-    expect(verRes.stdout).toBe("veribrain 1.4.0\n");
+    expect(verRes.stdout).toBe("veribrain 1.5.0\n");
 
     // 2. Empty temp repo -> L0, Exit 1, init fix
     const repo = makeTempDir("vb-prg4-golden-");

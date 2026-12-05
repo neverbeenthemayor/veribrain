@@ -14,6 +14,7 @@ import { lintTextFile } from "./commands/lint-text.js";
 import { printMcpClientConfig } from "./commands/mcp.js";
 import { writeObservation } from "./commands/observe.js";
 import { promoteHypothesis } from "./commands/promote.js";
+import { formatPruneText, pruneBrain } from "./commands/prune.js";
 import { generateRetroReport } from "./commands/retro.js";
 import { formatStatsMarkdown, formatStatsText, runStats } from "./commands/stats.js";
 import { compileContext, formatCompiledMarkdown } from "./compiler.js";
@@ -50,6 +51,9 @@ import {
   type ObserveOptions,
   type Priority,
   type PromoteOptions,
+  type PruneFormat,
+  type PruneOptions,
+  type PruneTier,
   type RetroOptions,
   type SignOptions,
   type StatsFormat,
@@ -58,7 +62,7 @@ import {
   type ZoneALayout,
 } from "./types.js";
 
-const CLI_VERSION = "1.4.0";
+const CLI_VERSION = "1.5.0";
 const MAX_COLS = 80;
 
 const HELP_TEXT = [
@@ -71,7 +75,7 @@ const HELP_TEXT = [
   "  observe          Record CI/hook fact [--claim-id --env --ttl-mode ...]",
   "  attest-test      Run test command & emit OBS-VERIFY-* [-- <cmd> | --cmd]",
   "  decide / sign    Author or re-sign DEC-* rules & sync mirrors (human)",
-  "  promote          Promote HYP-* to scars.md or DEC-* [--to scar|decided]",
+  "  promote / prune  Promote HYP-* or prune expired OBS/HYP/scars (human)",
   "  eval / doctor    $0 schema/quarantine checks or guided maturity report",
   "  check-citations  Audit docs for missing/superseded DEC-*/OBS-* citations",
   "  diff / retro     Weekly 1-screen diff or uncapped retro digest [--since 7d]",
@@ -178,6 +182,20 @@ const SUBCOMMAND_HELP: Record<string, string> = {
     "  --signed-by <human>   Human signer (required for --to decided)",
     "  --regression-test <p> Override repo-relative test path for scars",
     "  --mirror-dir <dir>    Repeatable mirror root; --dry-run (no writes)",
+    "",
+  ].join("\n"),
+  prune: [
+    "Usage: veribrain prune [options]",
+    "",
+    "Prune expired OBS-*/HYP-*/SCAR-* entries & sync mirrors (human only).",
+    "",
+    "Options:",
+    "  --tier <tier>        observed | hypothesis | scar | all (default: all)",
+    "  --env <env>          Scope observed pruning to one env (optional)",
+    "  --dry-run            Preview deletions without writes; --format text|json",
+    "  --mirror-dir <dir>   Repeatable mirror root for scars.md sync",
+    "  --brain-dir <path>   .brain path | --repo-root <path> repo root",
+    "Exits: 0 ok | 1 error | 2 quarantine | 4 provenance/agent",
     "",
   ].join("\n"),
   eval: [
@@ -325,6 +343,7 @@ const VALUE_FLAGS = new Set([
   "file",
   "body",
   "to",
+  "tier",
   "regression-test",
   "mirror-dir",
   "ttl",
@@ -665,6 +684,16 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
         rule: "agent_mutator_denied",
         detail: "Agents cannot mutate metrics settings or reset .brain/.metrics.jsonl.",
         fix: "Run read-only `veribrain stats` or ask a human to run --enable/--disable/--reset.",
+      });
+    }
+    if (!hasHelpOrVersion && isAgentEnvironment(envVars) && peekCliCommand(argv) === "prune") {
+      throw new VeriBrainError({
+        exitCode: EXIT_PROVENANCE_VIOLATION,
+        code: "PROVENANCE_VIOLATION",
+        claimId: "prune",
+        rule: "agent_prune_denied",
+        detail: "Agents cannot run veribrain prune (human-only cleanup command).",
+        fix: "Ask a human owner to run veribrain prune outside agent mode.",
       });
     }
 
@@ -1182,6 +1211,128 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
           MAX_COLS,
         );
         io.stdout(`${receipt}\n`);
+        return EXIT_OK;
+      }
+
+      case "prune": {
+        if (isAgentEnvironment(envVars)) {
+          throw new VeriBrainError({
+            exitCode: EXIT_PROVENANCE_VIOLATION,
+            code: "PROVENANCE_VIOLATION",
+            claimId: "prune",
+            rule: "agent_prune_denied",
+            detail: "Agents cannot run veribrain prune (human-only cleanup command).",
+            fix: "Ask a human owner to run veribrain prune outside agent mode.",
+          });
+        }
+
+        // Quarantine-check raw flags BEFORE checking unsupported flags or enum values (Exit 2 wins!)
+        const rawTierFlag = getStringFlag(flags, "tier");
+        const rawEnvFlag = getStringFlag(flags, "env");
+        const rawFormatFlag = getStringFlag(flags, "format");
+        if (rawTierFlag !== undefined) {
+          assertQuarantineClean(rawTierFlag, {
+            claimId: "prune",
+            field: "tier",
+            allowHashRefExemption: false,
+          });
+        }
+        if (rawEnvFlag !== undefined) {
+          assertQuarantineClean(rawEnvFlag, {
+            claimId: "prune",
+            field: "env",
+            allowHashRefExemption: false,
+          });
+        }
+        if (rawFormatFlag !== undefined) {
+          assertQuarantineClean(rawFormatFlag, {
+            claimId: "prune",
+            field: "format",
+            allowHashRefExemption: false,
+          });
+        }
+        if (mirrorDirs !== undefined) {
+          for (const rawMirror of mirrorDirs) {
+            assertQuarantineClean(rawMirror, {
+              claimId: "prune",
+              field: "mirror_dir",
+              allowHashRefExemption: false,
+            });
+          }
+        }
+
+        const allowedPruneFlags = new Set([
+          "tier",
+          "env",
+          "format",
+          "dry-run",
+          "brain-dir",
+          "repo-root",
+        ]);
+        for (const flagName of flags.keys()) {
+          if (!allowedPruneFlags.has(flagName)) {
+            throw new VeriBrainError({
+              exitCode: EXIT_ERROR,
+              code: "CLI_ERROR",
+              claimId: "prune",
+              rule: "unsupported_prune_flag",
+              detail: "Unsupported option passed to veribrain prune.",
+              fix: "Run veribrain prune --help to see supported options.",
+            });
+          }
+        }
+        for (const multiFlagName of multiFlags.keys()) {
+          if (multiFlagName !== "mirror-dir") {
+            throw new VeriBrainError({
+              exitCode: EXIT_ERROR,
+              code: "CLI_ERROR",
+              claimId: "prune",
+              rule: "unsupported_prune_flag",
+              detail: "Unsupported option passed to veribrain prune.",
+              fix: "Run veribrain prune --help to see supported options.",
+            });
+          }
+        }
+        if (passthroughArgs.length > 0) {
+          throw new VeriBrainError({
+            exitCode: EXIT_ERROR,
+            code: "CLI_ERROR",
+            claimId: "prune",
+            rule: "unexpected_passthrough_args",
+            detail: "Command prune does not accept passthrough arguments after --.",
+            fix: "Run veribrain prune --help to check command syntax.",
+          });
+        }
+
+        const formatRaw = (rawFormatFlag ?? "text").trim().toLowerCase();
+        if (formatRaw !== "text" && formatRaw !== "json") {
+          throw new VeriBrainError({
+            exitCode: EXIT_ERROR,
+            code: "CLI_ERROR",
+            claimId: "prune",
+            rule: "invalid_format",
+            detail: "--format must be text or json.",
+            fix: "Pass --format text|json.",
+          });
+        }
+
+        const pruneOpts: PruneOptions = {
+          dryRun: flags.get("dry-run") === true,
+          format: formatRaw as PruneFormat,
+          envVars,
+        };
+        if (rawTierFlag !== undefined) pruneOpts.tier = rawTierFlag as PruneTier;
+        if (rawEnvFlag !== undefined) pruneOpts.env = rawEnvFlag as EnvName;
+        if (mirrorDirs !== undefined) pruneOpts.mirrorDirs = mirrorDirs;
+        if (brainDir !== undefined) pruneOpts.brainDir = brainDir;
+        if (repoRoot !== undefined) pruneOpts.repoRoot = repoRoot;
+
+        const res = pruneBrain(pruneOpts);
+        if (formatRaw === "json") {
+          io.stdout(`${JSON.stringify(res, null, 2)}\n`);
+        } else {
+          io.stdout(formatPruneText(res));
+        }
         return EXIT_OK;
       }
 

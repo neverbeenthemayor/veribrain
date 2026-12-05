@@ -1,4 +1,4 @@
-# VeriBrain (`v1.4.0`)
+# VeriBrain (`v1.5.0`)
 
 **Zero-dollar deterministic, provenance-verified context compiler and local `stdio` MCP shared brain for multi-agent engineering.**
 
@@ -33,10 +33,11 @@ npx veribrain doctor
 # 4. Compile byte-frozen Zone A + cited Zone B context (md or json; optional Zone A0+A1 split)
 npx veribrain compile --role builder --env staging --format json --zone-a-layout split
 
-# 5. Author/sign DEC-* rules, promote HYP-* queues, audit doc citations, or run verifier tests
+# 5. Author/sign DEC-* rules, promote/prune queues, audit doc citations, or run verifier tests
 npx veribrain decide --id DEC-002 --priority P1 --signed-by "Your Name" --body "Rule text."
 npx veribrain sign .brain/decided/DEC-002.md
 npx veribrain promote HYP-SCAR-001 --to scar
+npx veribrain prune --dry-run
 npx veribrain lint-text docs/policy-draft.md
 npx veribrain check-citations
 npx veribrain attest-test --env local -- npm test

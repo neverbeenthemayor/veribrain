@@ -4,6 +4,18 @@ All notable changes to **VeriBrain** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-06
+
+Expired Claim & Scar Hygiene Cleanup Wave (`PRG-5`: `PM-704`, `2/20 pts`; `PM-703` `PROPOSED`, `PM-505` `PARKED`), adding human-only `veribrain prune` while keeping the `7`-tool MCP server and `Zone A` compilation unchanged (`$0.00/mo` runtime, zero new runtime dependencies in `package.json`).
+
+### Added & Changed
+
+- **Human-Only Expired Tier-2/Tier-3 Cleanup (`veribrain prune`, `PM-704`):**
+  - Added `veribrain prune [--tier observed|hypothesis|scar|all] [--env <env>] [--dry-run] [--format text|json] [--mirror-dir <dir>]... [--brain-dir <dir>] [--repo-root <dir>]` (`src/commands/prune.ts`) plus `pruneBrain`, `formatPruneText`, `VALID_PRUNE_TIERS`, and `Prune*` exports (`src/index.ts`).
+  - Strictly human-only (`Exit 4` pre-flag agent denial in `src/cli.ts` even with `--dry-run`/unknown flags, plus `assertHumanProvenance` inside `pruneBrain()`); never touches `.brain/decided/*.md`, `config.json`, `.brain/.metrics*`, or dotfiles (`.gitkeep`).
+  - Matches `eval.ts`/`compiler.ts` expiry (`nowMs > expiresMs`, `--env` scoping for `observed`), recovers `scars.md` even when expired scars pushed it `>= 4,096 B`, preserves preamble and standalone single/multi-line HTML comments verbatim while rejecting cross-boundary multiline comments (`scar_html_comment_boundary`), validates in-memory scar-ID round-trip & comment-stripped quarantine (`allowHashRefExemption: false`) before writing, pre-flights mirror targets (`syncMirrorFiles(..., true)`) before mutation, rolls back deleted/modified `.brain/` files & mirror writes atomically on post-prune `evaluateBrain` failure, and syncs `scars.md` mirrors cleanly.
+  - Enforces raw-flag quarantine precedence (`Exit 2`), pre-read/pre-unlink confinement (`Exit 4` with OS mount symlink tolerance & `allowWorktreeFallback: false`), `<= 80`-col plain-ASCII `--format text` output, `11`-line `prune --help` (`Exits:`), `20`-line global `--help` (`promote / prune`), `/src/commands/prune.ts` in `.github/CODEOWNERS`, `|prune` in `SAFE_CLAIM_ID_RE`, `npm audit fix` transitive `cross-spawn` bump to `7.1.2` (`0` vulnerabilities), and `1.5.0` package/CLI/MCP parity.
+
 ## [1.4.0] - 2026-11-28
 
 Guided `.brain/` Maturity & Readiness Diagnostics Wave (`PRG-4`: `PM-702`, `3/20 pts`; `PM-703` `PROPOSED`, `PM-505` `PARKED`), adding a strictly read-only CLI diagnostic surface while leaving the `7`-tool MCP server and `Zone A` compilation untouched (`$0.00/mo` runtime, zero new dependencies).

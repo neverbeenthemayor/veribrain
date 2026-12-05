@@ -664,6 +664,52 @@ export interface DoctorResult {
   checks: DoctorCheck[];
 }
 
+export const VALID_PRUNE_TIERS = ["observed", "hypothesis", "scar", "all"] as const;
+export type PruneTier = (typeof VALID_PRUNE_TIERS)[number];
+export type PruneFormat = "text" | "json";
+
+export interface PruneItem {
+  tier: "observed" | "hypothesis" | "scar";
+  id: string;
+  path: string;
+  env?: EnvName;
+  expired_at_utc: string;
+  bytes_freed: number;
+}
+
+export interface PruneOptions {
+  tier?: PruneTier;
+  env?: EnvName;
+  dryRun?: boolean;
+  format?: PruneFormat;
+  mirrorDirs?: readonly string[];
+  brainDir?: string;
+  repoRoot?: string;
+  now?: Date;
+  envVars?: NodeJS.ProcessEnv;
+}
+
+export interface PruneResult {
+  ok: boolean;
+  dry_run: boolean;
+  tier: PruneTier;
+  env_filter: EnvName | null;
+  pruned_count: number;
+  pruned_by_tier: {
+    observed: number;
+    hypothesis: number;
+    scar: number;
+  };
+  bytes_freed: number;
+  items: PruneItem[];
+  remaining_counts: {
+    observed: number;
+    hypothesis: number;
+    scar: number;
+  };
+  mirrored_to: string[];
+}
+
 export interface VeriBrainErrorInit {
   exitCode: ExitCode;
   code: string;

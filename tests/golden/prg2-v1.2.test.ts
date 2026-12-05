@@ -696,7 +696,7 @@ describe("PRG-2 (v1.2.0) Golden Acceptance Suite (PM-601..PM-605)", () => {
     const verRes = runDistCli(["--version"], REPO_ROOT);
     expect(verRes.status).toBe(EXIT_OK);
     expect(verRes.stdout).toBe(`veribrain ${pkg.version}\n`);
-    expect(pkg.version).toBe("1.4.0");
+    expect(pkg.version).toBe("1.5.0");
     expect(pkg.bin.veribrain).toBe("dist/cli.js");
     expect(pkg.repository.url).toBe("git+https://github.com/neverbeenthemayor/veribrain.git");
     expect(Object.keys(pkg.dependencies).sort()).toEqual(["@modelcontextprotocol/sdk", "zod"]);
@@ -717,7 +717,7 @@ describe("PRG-2 (v1.2.0) Golden Acceptance Suite (PM-601..PM-605)", () => {
       priority: "P1",
       roles: ["*"],
       signedBy: "Ian Mayor",
-      signedAtUtc: "2026-11-27T00:00:00Z",
+      signedAtUtc: nowIso,
       body: "# Cache Prefix Split\nSeparate shared constitutional prefix.",
     });
     writeHypothesisFixture(brainDir, {

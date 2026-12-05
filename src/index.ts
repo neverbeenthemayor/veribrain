@@ -38,6 +38,7 @@ export {
 } from "./commands/mcp.js";
 export { writeObservation } from "./commands/observe.js";
 export { promoteHypothesis } from "./commands/promote.js";
+export { formatPruneText, pruneBrain } from "./commands/prune.js";
 export { DEFAULT_RETRO_ROLES, generateRetroReport } from "./commands/retro.js";
 export { formatStatsMarkdown, formatStatsText, runStats } from "./commands/stats.js";
 export { compileContext, formatCompiledMarkdown } from "./compiler.js";
@@ -221,6 +222,11 @@ export {
   type Priority,
   type PromoteOptions,
   type PromoteResult,
+  type PruneFormat,
+  type PruneItem,
+  type PruneOptions,
+  type PruneResult,
+  type PruneTier,
   priorityRank,
   type QuarantineConfig,
   type QuarantineRuleId,
@@ -243,6 +249,7 @@ export {
   VALID_METRIC_SOURCES,
   VALID_OBSERVED_TTL_MODES,
   VALID_PRIORITIES,
+  VALID_PRUNE_TIERS,
   VALID_SCHEMA_VERSIONS,
   VALID_ZONE_A_LAYOUTS,
   VeriBrainError,
