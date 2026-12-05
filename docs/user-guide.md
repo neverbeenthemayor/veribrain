@@ -1,38 +1,40 @@
-# VeriBrain User Guide (`v1.0.0`)
+# VeriBrain User Guide (`v1.6.0`)
 
-A step-by-step operational manual for using **VeriBrain** across **Antigravity**, **Claude Code**, **Cursor**, **Codex**, and **GitHub Actions CI** — on a single repository or across multiple projects.
+A practical step-by-step manual for running **VeriBrain** across **Antigravity**, **Claude Code**, **Cursor**, **Codex**, and **GitHub Actions CI** — whether on a single repository, a multi-repo fleet, or an offline workstation.
+
+> **Prefer everyday analogies first?** Read the [**Plain-English User Guide**](./user-guide-plain-english.md). Need just IDE/CLI MCP configs? Jump to [**MCP Client Setup**](./mcp-clients.md).
 
 ---
 
 ## 0. Mental Model in 30 Seconds
 
-VeriBrain adds a plain, Git-tracked `.brain/` directory to each repository so coding agents share deterministic, provenance-verified memory without a vector database or nightly LLM consolidation daemon:
+Instead of a cloud vector database or overnight LLM summarizer, VeriBrain puts a plain Git-tracked `.brain/` folder inside your repository and compiles it locally at **`$0.00/mo`**. Each subfolder has a strict writer role and prompt placement so temporary guesses can never impersonate permanent project law:
 
 | Folder / File | Trust Tier | Who Writes It | Lifespan | Prompt Placement |
 | :--- | :--- | :--- | :--- | :--- |
-| `.brain/decided/*.md` | **Tier 1 (`DECIDED`)** | **Human only** (signed + SHA-256) | Permanent (until `superseded`) | **Zone A** (byte-frozen KV-cache prefix) |
-| `.brain/observed/*.json` | **Tier 2 (`OBSERVED`)** | **CI / Git hook / verifier script** | Short TTL (`1s–30d`) scoped to `(env, git_sha)` | **Zone B** (cited tail: `Based on: OBS-...`) |
-| `.brain/scars.md` | **Tier 3 (Caution)** | **Human promotes** (agents propose only) | `<= 30 days`, `< 4,096 B` total, linked to a real test | **Zone B** inside `<untrusted_hint non_authoritative="true">` |
+| `.brain/decided/*.md` | **Tier 1 (`DECIDED`)** | **Human owner** (`init`, `decide`, `sign`, `promote`) | Permanent (until `superseded`) | **Zone A** (`A0` shared + `A1` role delta, byte-frozen) |
+| `.brain/observed/*.json` | **Tier 2 (`OBSERVED`)** | **CI / Git hook / verifier script** (`observe`, `attest-test`) | Short TTL (`1s–30d`, or `<= 7d` `env-ttl`) | **Zone B** (cited tail: `Based on: OBS-...`) |
+| `.brain/scars.md` | **Tier 3 (Caution)** | **Human promotes** (`promote` / `prune`) | `<= 30 days`, `< 4,096 B` total, linked to real test | **Zone B** inside `<untrusted_hint non_authoritative="true">` |
 | `.brain/hypotheses/*.json` | **Tier 3 (`HYPOTHESIS`)** | **AI Agents** (via MCP) | `<= 7 days` | **Zone B** inside `<untrusted_hint non_authoritative="true">` |
 
-**Core Rule:** Agents **read** compiled truth and **propose** short-lived Tier 3 hypotheses/scars — they can **never** modify `decided/`, forge `observed/`, or smuggle secrets/PII (quarantine fails closed with Exit `2` and zero raw secret echo).
+**Core Invariant:** AI agents can **read** verified context and **propose** short-lived Tier 3 drafts, but they can **never** sign `decided/` rules, forge `observed/` checks, prune/mutate metrics, scan sibling repos via `--repos`, or bypass secret/PII quarantine (Exit `2`, zero raw secret echo).
 
 ---
 
-## Step 1: Install VeriBrain
+## Step 1: Install or Run VeriBrain
 
 **Prerequisite:** **Node.js `>= 24.0.0`** (`node -v`).
 
 ### Option A — Published npm Package (Fastest)
 ```bash
 npx -y veribrain --version
-# Expected: veribrain 1.0.0
+# Expected: veribrain 1.6.0
 
 # Optional global install:
 npm install -g veribrain
 ```
 
-### Option B — From a Local Source Clone (Pre-Publish or Offline Use)
+### Option B — From a Local Clone or Offline Machine (No Registry Required)
 ```bash
 git clone https://github.com/neverbeenthemayor/veribrain.git
 cd veribrain
@@ -41,286 +43,204 @@ npm run build
 npm link
 
 veribrain --version
-# Expected: veribrain 1.0.0
+# Expected: veribrain 1.6.0
 ```
 
-*(If you prefer not to run `npm link`, invoke `node <abs-path-to-veribrain>/dist/cli.js <command>` directly.)*
+*(If npm or GitHub is blocked on a work machine, you can unpack Node 24 LTS Portable + a `.tgz` or prebuilt repo folder and invoke `node <abs-path-to-veribrain>/dist/cli.js <command>` directly. See [Offline / Restricted Workstation Setup](./mcp-clients.md#offline--restricted-workstation-setup).)*
 
 ---
 
-## Step 2: Initialize `.brain/` in a Project
+## Step 2: Initialize `.brain/` and Check Health
 
-From the root of your target repository, run **as a human** (ensure `VERIBRAIN_AGENT_MODE` is not set):
+Start in the root of your repository as a **human user** (commands that create or alter human authority fail closed with Exit `4` when `VERIBRAIN_AGENT_MODE` is set):
 
 ```bash
 cd /path/to/your-project
-veribrain init --signed-by "Your Name"
+npx veribrain init --signed-by "Your Name"
 ```
 
-*(Non-human names like `agent`, `bot`, `ai`, `claude`, `gemini`, `ci`, or strings containing colons/newlines are rejected fail-closed with Exit `4`.)*
+*(Non-human names such as `agent`, `bot`, `ai`, `claude`, `gemini`, `ci`, or names containing colons/newlines fail closed with Exit `4`.)*
 
-This creates:
+This scaffolds:
 
 ```text
 .brain/
-├── config.json                        # Token budget, semantic keys, PII whitelist
+├── config.json                        # Token budget, semantic keys, metrics flag, PII allowlist
 ├── scars.md                           # Bounded (< 4,096 B) regression lessons
 ├── decided/
 │   └── DEC-001-veribrain-baseline.md  # Human-signed P0 starter invariant
-├── observed/                          # CI / hook truth
-└── hypotheses/                        # Agent Tier 3 proposals
+├── observed/                          # CI / test verification receipts
+└── hypotheses/                        # Agent Tier 3 drafts & scar proposals
 ```
 
-Verify the store and test your first compile:
+Verify the store, check your `L0`–`L4` readiness score, and test compiling a briefing:
 
 ```bash
-veribrain eval --strict
-# Expected: eval ok: decided=1 observed=0 hyp=0 scars=0 (246/4096 B)
-
-veribrain compile --role builder --env local --format md
+npx veribrain eval --strict
+npx veribrain doctor
+npx veribrain compile --role builder --env local --zone-a-layout split --format md
 ```
 
-Commit `.brain/` to Git so every branch, workstation, and coding agent shares the same baseline:
+Commit `.brain/` to Git so branches, teammates, and AI tools start from the same baseline.
+
+---
+
+## Step 3: Manage All 4 Memory Tiers (Human & CI Workflows)
+
+VeriBrain includes dedicated CLI helpers so you never have to calculate SHA-256 hashes or hunt for expired JSON files by hand.
+
+### A. Human-Signed Rules — Tier 1 (`.brain/decided/*.md`)
+Put non-negotiable engineering boundaries, architecture rules, and spend caps here. Use `veribrain decide` to author, normalize, quarantine-scan, compute `sha256_body`, and sync any configured mirror directories in one step:
 
 ```bash
-git add .brain
-git commit -m "chore: initialize VeriBrain .brain/ store"
+npx veribrain decide \
+  --id DEC-002 \
+  --priority P1 \
+  --roles "*" \
+  --signed-by "Your Name" \
+  --title "Parameterized SQL Only" \
+  --body "All database queries must use parameterized bindings; never interpolate strings into SQL."
 ```
 
----
+- **Editing an existing `DEC-*` file manually?** Re-compute its digital seal cleanly with `veribrain sign`:
+  ```bash
+  npx veribrain sign .brain/decided/DEC-002.md
+  ```
+- **Role targeting & Zone `A0`+`A1`:** Set `roles: [*]` (or `--roles "*"`) to place global rules into **`Zone A0`**, giving every role (`builder`, `cqe`, `security`, etc.) the exact same SHA-256 prefix for cross-role KV-cache reuse. Use explicit roles (e.g. `roles: [builder, security]`) for role-specific rules in **`Zone A1`**.
+- **Priorities & Retiring Rules:** `P0` and `P1` rules are never silently dropped (exceeding `--max-tokens` fails closed with Exit `3`); use `P2` for optional guidelines. Pass `--supersedes DEC-001` or set `status: superseded` to retire an older rule while keeping Git history intact.
 
-## Step 3: Populate Your Project's Memory (All 4 Tiers)
+### B. Automated Test & CI Receipts — Tier 2 (`.brain/observed/*.json`)
+Let automated tests and CI record fresh facts scoped to your current environment and commit. Two commands cover local runs and CI pipelines:
 
-### A. Human-Signed Decisions — Tier 1 (`.brain/decided/*.md`)
-Put non-negotiable architecture rules, security boundaries, spend caps, and coding invariants here. Every file requires YAML frontmatter with an exact lowercase 64-hex `sha256_body` hash of the Markdown body.
+1. **Direct Local Verifier Wrapper (`attest-test`):** Runs any command safely with `shell: false` and emits an attested `OBS-VERIFY-*` file:
+   ```bash
+   npx veribrain attest-test --env local --ttl-mode env-ttl --ttl 86400 -- npm test
+   ```
+   *(Use `--record-failure` to record failing runs, or `--dry-run` to preview.)*
 
-1. Create `.brain/decided/DEC-002-parameterized-sql.md`:
+2. **Explicit CI / Hook Receipt (`observe`):**
+   ```bash
+   npx veribrain observe \
+     --claim-id OBS-staging-tests \
+     --env staging \
+     --git-sha "$(git rev-parse --short=12 HEAD)" \
+     --ttl 7200 \
+     --summary "Staging API and integration suite passed on Node 24." \
+     --evidence "ci:github-actions/run/12345" \
+     --issuer ci
+   ```
+   - `--env`: `local | pre-staging | staging | prod`
+   - `--ttl-mode`: `sha-pinned` (default, max `30d` / `2592000s`, matches exact SHA) or `env-ttl` (max `7d` / `604800s`, follows the active environment branch for `doctor`/`compile` across recent commits)
+   - `--issuer`: `ci | git-hook | verifier-script` (agent environments fail closed with Exit `4`)
 
-```markdown
----
-id: DEC-002
-priority: P0
-roles: [builder, cqe, security]
-signed_by: Your Name
-signed_at_utc: 2026-11-25T14:00:00Z
-sha256_body: REPLACE_WITH_64_HEX_SHA256
-status: active
----
-All database queries must use parameterized bindings through the repository layer. String-interpolated SQL is forbidden across all services.
-```
-
-2. Compute the exact `sha256_body` hash using VeriBrain's canonical normalizer (strip BOM, LF-only, NFC, strip trailing spaces/tabs per line, trimmed):
+### C. Regression Scars & Suggestion Box — Tier 3 (`.brain/scars.md` & `.brain/hypotheses/`)
+Agents propose discoveries via MCP (`veribrain_record_hypothesis`) and bug-fix lessons (`veribrain_propose_scar`). Once you review a suggestion, promote or discard it in one command:
 
 ```bash
-node -e '
-import("node:fs").then(async fs => {
-  const { createHash } = await import("node:crypto");
-  const raw = fs.readFileSync(".brain/decided/DEC-002-parameterized-sql.md", "utf8");
-  const body = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/^---[\s\S]*?---\n/, "");
-  const norm = body.normalize("NFC").split("\n").map(l => l.replace(/[ \t]+$/, "")).join("\n").trim();
-  console.log(createHash("sha256").update(norm).digest("hex"));
-});
-'
+# Promote a queued scar proposal directly into .brain/scars.md (keeps < 4,096 B cap)
+npx veribrain promote HYP-SCAR-001 --to scar
+
+# Or elevate a strong proposal into a permanent Tier 1 DEC-* rule
+npx veribrain promote HYP-007 --to decided --id DEC-003 --priority P1 --signed-by "Your Name"
 ```
 
-3. Paste the printed 64-hex digest into `sha256_body:` and verify:
+When expired `OBS-*` receipts, expired `HYP-*` drafts, or expired `scars.md` blocks pile up, clean them deterministically with **`veribrain prune`** (never touches `decided/`, `config.json`, or `.metrics.jsonl`):
 
 ```bash
-veribrain eval --strict
+npx veribrain prune --dry-run
+npx veribrain prune
 ```
 
-- **Priority:** `P0` and `P1` rules are **never silently truncated** (if they exceed `--max-tokens`, compilation aborts with Exit `3`). Use `P2` for lower-priority guidelines.
-- **Role targeting:** List explicit roles (`[builder, security]`) or `[*]` for global rules.
-- **Superseding a rule:** Change `status: active` to `status: superseded` to preserve Git history while excluding it from compiled Zone A output.
+*(Even if expired entries accidentally pushed `scars.md` over its `4,096 B` cap, `veribrain prune` safely recovers the file below `4,096 B` while preserving active scars and syncing mirrors.)*
+
+### D. Tuning `.brain/config.json` & Safety Utilities
+Edit `.brain/config.json` to adjust:
+- **`schema_version`** (`"1.1"` recommended): Enables split `Zone A0` + `Zone A1` layout by default.
+- **`default_max_tokens`** (default `8192`) and **`pinned_ids`**: Protect critical `DEC-*` / `OBS-*` claims from budget eviction.
+- **`quarantine.allowed_domains` / `quarantine.allowed_emails`**: Raw emails are blocked by default to avoid PII leaks; allowlist specific domains (e.g., `["example.com"]`) when intentional.
+- **Helpful human utilities:**
+  - `npx veribrain lint-text <file>` — Dry-run quarantine check on any doc before committing.
+  - `npx veribrain check-citations` — Verify root & `docs/*.md` Markdown files do not cite missing, superseded, or expired `DEC-*` / `OBS-*` IDs.
+  - `npx veribrain hooks install` — Install portable Git hooks (`pre-commit`, `post-checkout`, `post-merge`), or run `hooks --print-ci` to print CI YAML.
 
 ---
 
-### B. CI / Hook Environment Truth — Tier 2 (`.brain/observed/*.json`)
-Record ephemeral build, deployment, and verification truth from CI or Git hooks:
+## Step 4: Connect Your AI Coding Tools via Local `stdio` MCP
+
+Every tool connects to the exact same local `stdio` server (`npx -y veribrain mcp`) — zero remote calls, zero shared cloud state.
+
+Generate per-repo or client config in one command:
 
 ```bash
-veribrain observe \
-  --claim-id OBS-staging-tests \
-  --env staging \
-  --git-sha "$(git rev-parse --short=12 HEAD)" \
-  --ttl 7200 \
-  --summary "Staging API and integration suite passed on Node 24." \
-  --evidence "ci:github-actions/run/12345" \
-  --issuer ci
+npx veribrain mcp --print-config antigravity --brain-dir .brain --repo-root .
+npx veribrain mcp --print-config claude-code --brain-dir .brain --repo-root .
+npx veribrain mcp --print-config cursor      --brain-dir .brain --repo-root .
+npx veribrain mcp --print-config codex       --brain-dir .brain --repo-root .
 ```
 
-- `--env`: `local | pre-staging | staging | prod`
-- `--issuer`: `ci | git-hook | verifier-script` (agent environments fail closed with Exit `4`)
-- `--ttl`: `1` to `2592000` seconds (`<= 30` days). Expired claims or observations for a different `(env, git_sha)` are deterministically filtered into `excluded_stale_ids`.
+See [`docs/mcp-clients.md`](./mcp-clients.md) for Windows `cmd /c` / direct `node` setups, multi-project isolation (`veribrain-project-a`, `veribrain-project-b`), and offline installation.
+
+Each connected MCP server exposes **7 fail-closed tools**:
+1. `veribrain_compile_context` *(read-only)* — Compiles byte-frozen Zone A (`zone_a_sha256`), cited Zone B, included claim IDs, and compile telemetry.
+2. `veribrain_get_claim` *(read-only)* — Returns full quarantine-verified evidence for any `DEC-*`, `OBS-*`, `SCAR-*`, or `HYP-*` ID.
+3. `veribrain_list_claims` *(read-only)* — Filters claims by `tier`, `prefix`, `role`, and `limit` (`<= 100`) with quarantine-scrubbed snippets.
+4. `veribrain_record_hypothesis` *(Tier 3 write)* — Atomically writes a scrubbed `<= 7d` `HYP-*.json` note.
+5. `veribrain_propose_scar` *(Tier 3 queue)* — Checks `regression_test` existence and `< 4,096 B` headroom before queuing `HYP-SCAR-*.json`.
+6. `veribrain_status` *(read-only)* — Summarizes counts, `scars.md` bytes, expired claims, pending scar proposals, and `eval` health.
+7. `veribrain_stats` *(read-only)* — Returns opt-in single-repo compile telemetry, Zone `A0` reuse, and baseline doc compression.
 
 ---
 
-### C. Regression Scars — Tier 3 (`.brain/scars.md`)
-Record hard-won failure lessons linked to a real repo-relative test file (entire `scars.md` strictly `< 4,096` UTF-8 bytes, TTL `<= 30` days):
+## Step 5: Add the Shared Memory Protocol to `AGENTS.md`
 
-```markdown
-## SCAR-001
-- created_at_utc: 2026-11-25T14:00:00Z
-- expires_at_utc: 2026-12-25T14:00:00Z
-- regression_test: tests/unit/auth.test.ts#L42
-- hint: Normalize user emails to lowercase before token lookup; mixed-case inputs caused silent 401s.
-```
-
-`veribrain eval --strict` enforces that the linked test file exists inside your repo root (symlink-confined) and that `scars.md` stays below `4,096` bytes.
-
----
-
-### D. Tuning `.brain/config.json`
-Edit `.brain/config.json` to configure:
-- **`default_max_tokens`** (default `8192`): Default prompt token cap.
-- **`pinned_ids`**: Array of `DEC-*` or `OBS-*` IDs protected from eviction under tight budgets.
-- **`quarantine.allowed_domains` / `quarantine.allowed_emails`**: Raw emails are blocked by default to prevent PII leaks. Whitelist explicit non-personal domains (e.g., `["example.com"]`) or specific addresses when needed.
-
----
-
-## Step 4: Connect VeriBrain to Antigravity & Other Coding Agents
-
-### A. Antigravity (Single & Multi-Project Setup)
-Open (or create if it does not exist yet) Antigravity's global MCP config:
-- **macOS / Linux:** `~/.gemini/config/mcp_config.json`
-- **Windows:** `C:\Users\<USER>\.gemini\config\mcp_config.json`
-
-*(You can also inspect active MCP servers in the Antigravity UI via **Skills & Customizations** in the left sidebar or **Additional Options (...) → MCP Servers**.)*
-
-Because Antigravity's MCP config is global, register **one named server per repository** when using VeriBrain across multiple projects — each locked to its own `--brain-dir` and `--repo-root` so memories never cross-contaminate.
-
-**Using a local clone (works identically on Windows, macOS, and Linux):**
-```json
-{
-  "mcpServers": {
-    "veribrain-project-a": {
-      "command": "node",
-      "args": [
-        "<abs-path-to-veribrain>/dist/cli.js",
-        "mcp",
-        "--brain-dir",
-        "<abs-path-to-project-a>/.brain",
-        "--repo-root",
-        "<abs-path-to-project-a>"
-      ]
-    },
-    "veribrain-project-b": {
-      "command": "node",
-      "args": [
-        "<abs-path-to-veribrain>/dist/cli.js",
-        "mcp",
-        "--brain-dir",
-        "<abs-path-to-project-b>/.brain",
-        "--repo-root",
-        "<abs-path-to-project-b>"
-      ]
-    }
-  }
-}
-```
-
-**Using published `npx` (POSIX):**
-```json
-{
-  "mcpServers": {
-    "veribrain-project-a": {
-      "command": "npx",
-      "args": [
-        "-y", "veribrain", "mcp",
-        "--brain-dir", "/path/to/project-a/.brain",
-        "--repo-root", "/path/to/project-a"
-      ]
-    }
-  }
-}
-```
-
-*(On Windows, use forward slashes `C:/path/to/...` or escaped backslashes `C:\\path\\to\\...`. If a Windows host hits `ENOENT` spawning `npx`, use `"command": "cmd", "args": ["/c", "npx", "-y", "veribrain", "mcp", ...]`. See [`docs/mcp-clients.md`](./mcp-clients.md) for full details.)*
-
-Reload Antigravity MCP servers after saving. Each configured server exposes 5 fail-closed tools:
-1. `veribrain_compile_context` *(read-only)* — Returns Zone A (`zone_a_sha256`), cited Zone B, and token/latency telemetry.
-2. `veribrain_get_claim` *(read-only)* — Returns full quarantine-scrubbed evidence for any `DEC-*`, `OBS-*`, `SCAR-*`, or `HYP-*` ID.
-3. `veribrain_status` *(read-only)* — Reports counts, `scars.md` bytes, expired claims, pending proposals, and `eval` health.
-4. `veribrain_record_hypothesis` *(Tier 3 write-only)* — Writes scrubbed `<= 7d` `HYP-*.json` atomically into `.brain/hypotheses/`.
-5. `veribrain_propose_scar` *(Tier 3 proposal queue)* — Validates `regression_test` existence and `< 4,096 B` headroom, queuing `HYP-SCAR-*.json` for human review.
-
-### B. Claude Code, Cursor & Codex (Per-Repo Config)
-Generate project-scoped config files directly inside each repository:
-
-```bash
-veribrain mcp --print-config claude-code --brain-dir .brain --repo-root .  # -> .mcp.json
-veribrain mcp --print-config cursor      --brain-dir .brain --repo-root .  # -> .cursor/mcp.json
-veribrain mcp --print-config codex       --brain-dir .brain --repo-root .  # -> .codex/config.toml
-```
-
----
-
-## Step 5: Add the Agent Memory Protocol to Each Project's `AGENTS.md`
-
-Add this standing block to each repository's `AGENTS.md` (or `CLAUDE.md` / `.cursorrules`) so agents automatically read and contribute to `.brain/`:
+Add this standing section to each project's `AGENTS.md` (or `CLAUDE.md` / `.cursorrules`) so coding agents use `.brain/` automatically:
 
 ```markdown
 ## VeriBrain Shared Memory Protocol
-1. **Session Start:** Call `veribrain_compile_context` (with your role, target `env`, and current `git_sha`) before architectural or deployment changes. Treat **Zone A (`DECIDED`)** as binding policy and **Zone B (`<untrusted_hint>`)** as non-authoritative hints only.
-2. **Cite Evidence:** Reference claim IDs (`DEC-*`, `OBS-*`) when relying on project rules or environment state; inspect details via `veribrain_get_claim`.
-3. **Record Tier 3 Learnings Only:**
-   - Call `veribrain_record_hypothesis` for tentative findings (`<= 7d` TTL, zero secrets or PII).
-   - After fixing a bug with a regression test, call `veribrain_propose_scar` pointing to the repo-relative test path.
-4. **Never Self-Attest:** Never directly edit `.brain/decided/*.md`, `.brain/observed/*.json`, or `.brain/scars.md` without human owner sign-off.
+1. **Session Start:** Call `veribrain_compile_context` (with your `role`, target `env`, and current `git_sha`) before architectural or deployment work. Treat **Zone A (`DECIDED`)** as binding rules and **Zone B (`<untrusted_hint>`)** as advisory hints only.
+2. **Cite Evidence:** Reference claim IDs (`DEC-*`, `OBS-*`) when relying on rules or verification state; inspect full records with `veribrain_get_claim` or `veribrain_list_claims`.
+3. **Propose Tier 3 Only:** Record short-lived discoveries with `veribrain_record_hypothesis` (`<= 7d`, zero secrets/PII) and bug-fix lessons with `veribrain_propose_scar` pointing to a real test file.
+4. **Never Self-Attest:** Never directly modify `.brain/decided/*.md`, `.brain/observed/*.json`, or `.brain/scars.md` — human owners sign, promote, and prune.
 ```
-
-*(When using multiple named servers in Antigravity, specify the server name for that repository — e.g., `Use the veribrain-project-a MCP server`.)*
 
 ---
 
-## Step 6: Daily, CI & Weekly Operating Loop
+## Step 6: Daily, CI, Weekly & ROI Operating Loop
 
-### 1. Daily Coding (Zero Friction via MCP)
-Agents call `veribrain_compile_context` at session start to load byte-frozen Zone A policies + fresh cited Zone B observations, and queue tentative lessons via `veribrain_record_hypothesis` / `veribrain_propose_scar`.
-
-### 2. GitHub Actions CI (`$0.00`)
-Gate every pull request with `veribrain eval --strict`:
+### 1. CI Gate (`$0.00`)
+Gate pull requests with `veribrain eval --strict` and optionally `veribrain check-citations`:
 
 ```yaml
-- name: Verify VeriBrain Store
-  run: npx -y veribrain eval --strict
-```
-
-Optionally record attested staging verification after deploy:
-
-```yaml
-- name: Record Staging Verification
+- name: Verify VeriBrain Store & Citations
   run: |
-    npx -y veribrain observe \
-      --claim-id OBS-staging-deploy \
-      --env staging \
-      --git-sha "${{ github.sha }}" \
-      --ttl 14400 \
-      --summary "Staging deploy and smoke tests passed." \
-      --evidence "ci:run/${{ github.run_id }}" \
-      --issuer ci
+    npx -y veribrain eval --strict
+    npx -y veribrain check-citations
 ```
 
-### 3. Weekly 2-Minute Human Review (`veribrain diff`)
-Once a week, run:
+### 2. Weekly 2-Minute Review (`diff` + `retro` + `prune`)
+Once a week:
 
 ```bash
-veribrain diff --since 7d
+npx veribrain diff --since 7d          # <= 5 plain-English bullets, <= 25 lines, $0.00
+npx veribrain retro --since 7d         # Uncapped audit + KV-cache floor check
+npx veribrain doctor                   # Confirm L4 maturity & zero drift
+npx veribrain prune --dry-run          # Preview expired claims & scars to sweep
+npx veribrain eval --strict
 ```
 
-VeriBrain prints `<= 5` plain-English bullets (`<= 25` lines, `<= 80` cols, `$0.00`, `0` LLM tokens) covering aging/unlinked scars, pending `[HYP]` / `[HYP/SCAR]` proposals, expired `OBS-*` claims, and recent `DEC-*` edits.
-
-For each item:
-- **Keep:** Leave as-is (or refresh expiry on a still-valid scar).
-- **Revert / Prune:** Delete expired `observed/*.json` or rejected `hypotheses/HYP-*.json`.
-- **Promote:** Move an approved `[HYP/SCAR]` into `.brain/scars.md` (or create a human-signed `.brain/decided/DEC-*.md` with `sha256_body`), then remove the processed `HYP-*.json` file.
-
-Validate and commit:
+### 3. Measure `$0` Token Savings & Cross-Repo Fleet ROI (`stats`)
+Telemetry is opt-in and stays strictly local inside `.brain/.metrics.jsonl`:
 
 ```bash
-veribrain eval --strict
-git add .brain && git commit -m "chore(brain): weekly diff review"
+# Single repository (human or read-only MCP via veribrain_stats)
+npx veribrain stats --enable
+npx veribrain stats --since 30d --format text
+
+# Multi-repo portfolio rollup (strictly read-only, human CLI only)
+npx veribrain stats --repos ./service-api,./web-app,./docs-site --since 30d --format md
 ```
+
+`stats --repos <csv>` computes exact compile-weighted averages and baseline compression across up to 20 local repositories without cross-repo KV-cache assumptions or leaking raw filesystem paths, and refuses agent execution with Exit `4`.
 
 ---
 
@@ -328,8 +248,8 @@ git add .brain && git commit -m "chore(brain): weekly diff review"
 
 | Exit Code | Meaning | Common Cause & Fix |
 | :---: | :--- | :--- |
-| **`0`** | `OK` | Command completed cleanly. |
-| **`1`** | `ERROR` / `EVAL_FAIL` | Bad CLI flag, missing `regression_test`, expired claim under `--strict`, or `scars.md >= 4,096 B`. Follow the `fix:` hint on `stderr` and re-run `veribrain eval --strict`. |
-| **`2`** | `QUARANTINE_VIOLATION` | Secret, API key, high-entropy token, phone number, or unwhitelisted email detected (zero `stdout`, zero raw secret echo). Remove the secret, or whitelist legitimate non-personal domains in `.brain/config.json` (`quarantine.allowed_domains`). |
-| **`3`** | `BUDGET_INFEASIBLE` | Zone A + pinned `P0`/`P1` claims exceed `--max-tokens`. Raise `--max-tokens` (`default_max_tokens`), demote non-critical rules to `P2`, or supersede obsolete `DEC-*` files. |
-| **`4`** | `PROVENANCE_VIOLATION` | `sha256_body` mismatch after editing a `DEC-*` file (recompute via Step 3A), agent attempting `init --signed-by` / `observe` (unset `VERIBRAIN_AGENT_MODE`), or invalid signer/issuer. |
+| **`0`** | `OK` | Command passed cleanly. |
+| **`1`** | `ERROR` / `EVAL_FAIL` | Invalid flag, expired claim under `--strict`, citation drift (`check-citations`), missing `--repos` target, `> 20` repos in `--repos`, or `scars.md >= 4,096 B`. Follow the `fix:` hint (or run `veribrain doctor` / `prune`). |
+| **`2`** | `QUARANTINE_VIOLATION` | Secret, API key, high-entropy token, phone number, or unwhitelisted email detected (`0` stdout bytes, `0` raw secret echo). Run `veribrain lint-text <file>`, remove the secret, or allowlist a safe domain in `config.json`. |
+| **`3`** | `BUDGET_INFEASIBLE` | Zone A + pinned `P0`/`P1` claims exceed `--max-tokens`. Raise `default_max_tokens`, move guidelines to `P2`, or supersede obsolete `DEC-*` files. |
+| **`4`** | `PROVENANCE_VIOLATION` | `sha256_body` mismatch (re-seal with `veribrain sign`), agent attempting human/CI commands (`init --signed-by`, `decide`, `sign`, `promote`, `prune`, `observe`, `attest-test`, `stats --enable|--disable|--reset|--repos`), or path confinement/symlink violation. |

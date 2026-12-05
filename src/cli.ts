@@ -16,7 +16,14 @@ import { writeObservation } from "./commands/observe.js";
 import { promoteHypothesis } from "./commands/promote.js";
 import { formatPruneText, pruneBrain } from "./commands/prune.js";
 import { generateRetroReport } from "./commands/retro.js";
-import { formatStatsMarkdown, formatStatsText, runStats } from "./commands/stats.js";
+import {
+  formatFleetStatsMarkdown,
+  formatFleetStatsText,
+  formatStatsMarkdown,
+  formatStatsText,
+  runFleetStats,
+  runStats,
+} from "./commands/stats.js";
 import { compileContext, formatCompiledMarkdown } from "./compiler.js";
 import { truncateAscii, wrapAsciiLines } from "./normalize.js";
 import { assertQuarantineClean, scanTextForQuarantine } from "./quarantine.js";
@@ -44,6 +51,7 @@ import {
   EXIT_PROVENANCE_VIOLATION,
   EXIT_QUARANTINE_VIOLATION,
   type ExitCode,
+  type FleetStatsOptions,
   type HooksInstallOptions,
   type InitOptions,
   type LintTextOptions,
@@ -62,7 +70,7 @@ import {
   type ZoneALayout,
 } from "./types.js";
 
-const CLI_VERSION = "1.5.0";
+const CLI_VERSION = "1.6.0";
 const MAX_COLS = 80;
 
 const HELP_TEXT = [
@@ -269,6 +277,7 @@ const SUBCOMMAND_HELP: Record<string, string> = {
     "",
     "Options:",
     "  --since <window>        30d (default) | 7d | 24h | all",
+    "  --repos <csv>           Read-only fleet rollup across repos (human only)",
     "  --baseline-paths <csv>  Repo-relative docs for token comparison",
     "  --format <fmt>          text (default) | md | json",
     "  --enable | --disable    Toggle opt-in telemetry in config.json (human)",
@@ -353,6 +362,7 @@ const VALUE_FLAGS = new Set([
   "timeout",
   "paths",
   "baseline-paths",
+  "repos",
   "ignore-ids",
   "summary",
   "evidence",
@@ -671,12 +681,23 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
         a.startsWith("--disable=") ||
         a.startsWith("--reset="),
     );
+    const hasStatsReposFlag = preDashArgs.some((a) => a === "--repos" || a.startsWith("--repos="));
     if (
       !hasHelpOrVersion &&
       isAgentEnvironment(envVars) &&
       peekCliCommand(argv) === "stats" &&
-      hasStatsMutatorFlag
+      (hasStatsMutatorFlag || hasStatsReposFlag)
     ) {
+      if (hasStatsReposFlag) {
+        throw new VeriBrainError({
+          exitCode: EXIT_PROVENANCE_VIOLATION,
+          code: "PROVENANCE_VIOLATION",
+          claimId: "stats",
+          rule: "agent_fleet_stats_denied",
+          detail: "Agents cannot run cross-repo fleet stats via --repos.",
+          fix: "Run single-repo read-only `veribrain stats` or ask a human to run --repos.",
+        });
+      }
       throw new VeriBrainError({
         exitCode: EXIT_PROVENANCE_VIOLATION,
         code: "PROVENANCE_VIOLATION",
@@ -1468,6 +1489,21 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
         const enable = flags.get("enable") === true;
         const disable = flags.get("disable") === true;
         const reset = flags.get("reset") === true;
+        const rawReposFlag = getStringFlag(flags, "repos");
+        const rawSinceFlag = getStringFlag(flags, "since");
+        const rawFormatFlag = getStringFlag(flags, "format");
+        const rawBaselinePaths = getStringFlag(flags, "baseline-paths");
+
+        if (rawReposFlag !== undefined && isAgentEnvironment(envVars)) {
+          throw new VeriBrainError({
+            exitCode: EXIT_PROVENANCE_VIOLATION,
+            code: "PROVENANCE_VIOLATION",
+            claimId: "stats",
+            rule: "agent_fleet_stats_denied",
+            detail: "Agents cannot run cross-repo fleet stats via --repos.",
+            fix: "Run single-repo read-only `veribrain stats` or ask a human to run --repos.",
+          });
+        }
         if ((enable || disable || reset) && isAgentEnvironment(envVars)) {
           throw new VeriBrainError({
             exitCode: EXIT_PROVENANCE_VIOLATION,
@@ -1479,26 +1515,53 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
           });
         }
 
-        const rawFormatFlag = getStringFlag(flags, "format");
+        // Quarantine-scan ALL raw flag inputs BEFORE enum/empty/limit/compatibility checks (Exit 2 wins!)
+        if (rawReposFlag !== undefined) {
+          assertQuarantineClean(rawReposFlag, {
+            claimId: "stats",
+            field: "repos",
+            allowHashRefExemption: false,
+          });
+        }
+        if (rawSinceFlag !== undefined) {
+          assertQuarantineClean(rawSinceFlag, {
+            claimId: "stats",
+            field: "since",
+            allowHashRefExemption: false,
+          });
+        }
+        if (rawFormatFlag !== undefined) {
+          assertQuarantineClean(rawFormatFlag, {
+            claimId: "stats",
+            field: "format",
+            allowHashRefExemption: false,
+          });
+        }
+        if (rawBaselinePaths !== undefined) {
+          assertQuarantineClean(rawBaselinePaths, {
+            claimId: "stats",
+            field: "baseline_paths",
+            allowHashRefExemption: false,
+          });
+        }
+        // P3-PRG6-2: Quarantine-check raw --brain-dir and --repo-root BEFORE incompatible_fleet_flags (Exit 2 wins uniformly)
+        if (brainDir !== undefined) {
+          assertQuarantineClean(brainDir, {
+            claimId: "stats",
+            field: "brain_dir",
+            allowHashRefExemption: false,
+          });
+        }
+        if (repoRoot !== undefined) {
+          assertQuarantineClean(repoRoot, {
+            claimId: "stats",
+            field: "repo_root",
+            allowHashRefExemption: false,
+          });
+        }
+
         const formatRaw = (rawFormatFlag ?? "text").trim().toLowerCase();
         if (formatRaw !== "text" && formatRaw !== "md" && formatRaw !== "json") {
-          if (
-            rawFormatFlag !== undefined &&
-            scanTextForQuarantine(rawFormatFlag, {
-              claimId: "stats",
-              field: "format",
-              allowHashRefExemption: false,
-            }) !== null
-          ) {
-            throw new VeriBrainError({
-              exitCode: EXIT_QUARANTINE_VIOLATION,
-              code: "QUARANTINE_VIOLATION",
-              claimId: "stats",
-              rule: "quarantine_flag_value",
-              detail: "Sensitive pattern detected in --format value (redacted).",
-              fix: "Pass --format text|md|json without secrets or PII.",
-            });
-          }
           throw new VeriBrainError({
             exitCode: EXIT_ERROR,
             code: "CLI_ERROR",
@@ -1509,18 +1572,7 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
           });
         }
 
-        const statsOpts: StatsOptions = {
-          format: formatRaw as StatsFormat,
-          enable,
-          disable,
-          reset,
-          envVars,
-        };
-        if (brainDir !== undefined) statsOpts.brainDir = brainDir;
-        if (repoRoot !== undefined) statsOpts.repoRoot = repoRoot;
-        const since = getStringFlag(flags, "since");
-        if (since !== undefined) statsOpts.since = since;
-        const rawBaselinePaths = getStringFlag(flags, "baseline-paths");
+        let parsedBaselinePaths: string[] | undefined;
         if (rawBaselinePaths !== undefined) {
           const parsedBaseline = rawBaselinePaths
             .split(",")
@@ -1536,8 +1588,51 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
               fix: "Pass comma-separated repo-relative paths or omit --baseline-paths.",
             });
           }
-          statsOpts.baselinePaths = parsedBaseline;
+          parsedBaselinePaths = parsedBaseline;
         }
+
+        if (rawReposFlag !== undefined) {
+          if (enable || disable || reset || brainDir !== undefined || repoRoot !== undefined) {
+            throw new VeriBrainError({
+              exitCode: EXIT_ERROR,
+              code: "CLI_ERROR",
+              claimId: "stats",
+              rule: "incompatible_fleet_flags",
+              detail:
+                "--repos cannot be combined with --enable, --disable, --reset, --brain-dir, or --repo-root.",
+              fix: "Run veribrain stats --repos <csv> with only --since, --format, or --baseline-paths.",
+            });
+          }
+          const fleetOpts: FleetStatsOptions = {
+            repos: rawReposFlag,
+            format: formatRaw as StatsFormat,
+            envVars,
+          };
+          if (rawSinceFlag !== undefined) fleetOpts.since = rawSinceFlag;
+          if (parsedBaselinePaths !== undefined) fleetOpts.baselinePaths = parsedBaselinePaths;
+
+          const fleetRes = runFleetStats(fleetOpts);
+          if (formatRaw === "json") {
+            io.stdout(`${JSON.stringify(fleetRes, null, 2)}\n`);
+          } else if (formatRaw === "md") {
+            io.stdout(formatFleetStatsMarkdown(fleetRes));
+          } else {
+            io.stdout(formatFleetStatsText(fleetRes));
+          }
+          return EXIT_OK;
+        }
+
+        const statsOpts: StatsOptions = {
+          format: formatRaw as StatsFormat,
+          enable,
+          disable,
+          reset,
+          envVars,
+        };
+        if (brainDir !== undefined) statsOpts.brainDir = brainDir;
+        if (repoRoot !== undefined) statsOpts.repoRoot = repoRoot;
+        if (rawSinceFlag !== undefined) statsOpts.since = rawSinceFlag;
+        if (parsedBaselinePaths !== undefined) statsOpts.baselinePaths = parsedBaselinePaths;
 
         const res = runStats(statsOpts);
         if (formatRaw === "json") {

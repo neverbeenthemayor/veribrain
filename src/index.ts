@@ -40,7 +40,14 @@ export { writeObservation } from "./commands/observe.js";
 export { promoteHypothesis } from "./commands/promote.js";
 export { formatPruneText, pruneBrain } from "./commands/prune.js";
 export { DEFAULT_RETRO_ROLES, generateRetroReport } from "./commands/retro.js";
-export { formatStatsMarkdown, formatStatsText, runStats } from "./commands/stats.js";
+export {
+  formatFleetStatsMarkdown,
+  formatFleetStatsText,
+  formatStatsMarkdown,
+  formatStatsText,
+  runFleetStats,
+  runStats,
+} from "./commands/stats.js";
 export { compileContext, formatCompiledMarkdown } from "./compiler.js";
 export {
   createVeriBrainMcpServer,
@@ -194,6 +201,9 @@ export {
   EXIT_PROVENANCE_VIOLATION,
   EXIT_QUARANTINE_VIOLATION,
   type ExitCode,
+  type FleetRepoStatsEntry,
+  type FleetStatsOptions,
+  type FleetStatsResult,
   type HintSource,
   type HooksInstallOptions,
   type HooksInstallResult,
@@ -207,6 +217,7 @@ export {
   type LintTextResult,
   type LoadedBrain,
   MAX_ENV_TTL_SECONDS,
+  MAX_FLEET_REPOS,
   MAX_HYPOTHESIS_TTL_SECONDS,
   MAX_METRICS_MAX_BYTES,
   MAX_OBSERVED_TTL_SECONDS,

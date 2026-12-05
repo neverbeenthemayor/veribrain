@@ -1,13 +1,13 @@
 # Contributing to VeriBrain
 
-Thank you for your interest in contributing to **VeriBrain**. Every contribution must preserve VeriBrain's core guarantees: `$0.00/mo` deterministic compilation, zero runtime LLM SDK dependencies, fail-closed provenance, and zero raw secret echo.
+Thank you for contributing to **VeriBrain**. Every change must preserve VeriBrain's core promises: **`$0.00/mo` deterministic compilation**, **zero runtime LLM/cloud dependencies**, **fail-closed provenance**, and **zero raw secret echo**.
 
 ---
 
 ## Prerequisites
 
 - **Node.js `>= 24.0.0`** (Node.js 24 LTS ESM)
-- **Git** with LF line endings configured (enforced by `.gitattributes`)
+- **Git** with LF (`\n`) line endings configured (enforced by `.gitattributes`)
 
 ## Local Development Setup
 
@@ -17,9 +17,9 @@ cd veribrain
 npm ci
 ```
 
-## Required Local Verification Commands
+## Required Verification Gates
 
-Run all gates before opening a pull request:
+Run every check below before opening a pull request so code, types, formatting, security, and docs stay verified end-to-end:
 
 ```bash
 # 1. Type-check against Node 24 LTS types
@@ -34,23 +34,28 @@ npm run build
 # 4. Run full Unit + Golden Context Eval + Stdio MCP test suites
 npm test
 
-# 5. Run the $0 129-case Red-Team Wind Tunnel
+# 5. Verify .brain/ store provenance and documentation citations
+node dist/cli.js eval --strict
+node dist/cli.js check-citations
+
+# 6. Run the $0 129-case Red-Team Wind Tunnel
 node benchmarks/run_redteam.mjs
 
-# 6. Verify dependency security and package tarball contents
+# 7. Verify dependency security and package tarball contents
+npm audit --omit=dev
 npm audit --audit-level=high
 npm pack --dry-run
 ```
 
 ## Engineering & Review Standards
 
-- **Author != Verifier:** Do not self-approve architectural, security, or compiler changes. Code changes in `src/**` should include targeted unit tests under `tests/unit/**`, while Golden Context Eval assertions (`tests/golden/**`) are reviewed independently.
-- **Zero Runtime LLM / Cloud Dependencies:** Core `package.json` `dependencies` are strictly restricted to the local `stdio` MCP bridge (`@modelcontextprotocol/sdk` and `zod`). Do not add LLM SDKs, vector databases, or cloud persistence dependencies.
-- **Byte-Frozen Zone A Discipline:** Never inject timestamps, git SHAs, environment names, or volatile counters into Zone A static prefix text.
+- **Zero Self-Verification:** Architectural, compiler, and security changes require independent review rather than self-approval. Code changes in `src/**` should include targeted unit tests under `tests/unit/**` and end-to-end CLI/golden tests under `tests/golden/**` where applicable.
+- **Zero Runtime LLM or Cloud Dependencies:** Core `package.json` `dependencies` stay strictly limited to the local `stdio` MCP bridge (`@modelcontextprotocol/sdk` and `zod`). Never add LLM SDKs, vector databases, or telemetry calls to runtime code.
+- **Byte-Frozen Zone A Discipline:** Never place timestamps, git SHAs, environment names, host paths, or volatile counters inside Zone A static prefix text.
 - **Pure LF & Strict ESM:** Use explicit `.js` extensions on relative TypeScript ESM imports and pure LF (`\n`) line endings across all source, test, config, and Markdown files.
-- **Empirical Honesty:** Any performance or benchmark claim updated in docs must come directly from reproducible scripts committed under `benchmarks/` or `tests/`.
+- **Empirical & Citation Honesty:** Benchmark numbers in docs must come strictly from committed, reproducible scripts under `benchmarks/` or `tests/`. Keep concrete uncreated example claim IDs inside fenced code blocks so `check-citations` stays clean.
 
 ## Security & Responsible Disclosure
 
-- **Never commit real secrets, API keys, or personal PII** (even inside test fixtures — use clearly synthetic placeholder strings).
-- If you discover a quarantine bypass, prompt-injection escape, path-traversal issue, or provenance flaw, please open a private security advisory or contact the repository maintainer via GitHub rather than posting exploitable details publicly before a fix is released.
+- **Never commit real secrets, API keys, or personal PII** — even inside test fixtures (build synthetic secret strings cleanly in tests).
+- If you discover a quarantine bypass, prompt-injection escape, path-traversal flaw, or provenance gap, open a private security advisory or contact the repository maintainer via GitHub before sharing exploitable details publicly.

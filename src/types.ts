@@ -610,6 +610,57 @@ export interface StatsResult {
   methodology_note: string;
 }
 
+export const MAX_FLEET_REPOS = 20;
+
+export interface FleetStatsOptions {
+  repos: readonly string[] | string;
+  since?: string;
+  format?: StatsFormat;
+  baselinePaths?: readonly string[];
+  now?: Date;
+  envVars?: NodeJS.ProcessEnv;
+}
+
+export interface FleetRepoStatsEntry {
+  label: string;
+  enabled: boolean;
+  compiles_total: number;
+  zone_a0_eligible_compiles: number;
+  zone_a0_repeat_hits: number;
+  zone_a0_cross_role_hits: number;
+  zone_a0_reuse_rate_pct: number;
+  avg_total_tokens: number;
+  avg_compile_ms: number;
+  baseline_docs_tokens_est: number;
+  compression_ratio_pct: number;
+  estimated_cached_tokens_saved: number;
+  skipped_corrupt_lines: number;
+}
+
+export interface FleetStatsResult {
+  since: string;
+  repos_evaluated: number;
+  repos_with_metrics: number;
+  repos_with_compiles: number;
+  compiles_total: number;
+  unique_zone_a0_prefixes: number;
+  zone_a0_eligible_compiles: number;
+  zone_a0_reuse_hits: number;
+  zone_a0_reuse_rate_pct: number;
+  cross_role_reuse_hits: number;
+  avg_zone_a0_tokens: number;
+  avg_zone_a_tokens: number;
+  avg_zone_b_tokens: number;
+  avg_total_tokens: number;
+  avg_compile_ms: number;
+  baseline_docs_tokens_est_total: number;
+  weighted_compression_ratio_pct: number | null;
+  estimated_cached_tokens_saved: number;
+  skipped_corrupt_lines: number;
+  repos: FleetRepoStatsEntry[];
+  methodology_note: string;
+}
+
 export type DoctorCheckStatus = "PASS" | "WARN" | "FAIL" | "INFO";
 export type DoctorFormat = "text" | "md" | "json";
 export type DoctorMaturityLevel = "L0" | "L1" | "L2" | "L3" | "L4";

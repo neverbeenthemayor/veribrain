@@ -4,6 +4,20 @@ All notable changes to **VeriBrain** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-06
+
+Multi-Repo Fleet ROI Rollup & General-Audience Documentation Wave (`PRG-6`: `PM-703`, `3/20 pts`; `PM-505` `PARKED`), adding read-only human-only `veribrain stats --repos <csv>` and rewriting VeriBrain's primary GitHub documentation for general & semi-technical readers while keeping the `7`-tool MCP server and `Zone A` compilation unchanged (`$0.00/mo` runtime, zero new runtime dependencies in `package.json`).
+
+### Added & Changed
+
+- **Human-Only Read-Only Fleet ROI Rollup (`veribrain stats --repos <csv>`, `PM-703`):**
+  - Added `--repos <csv>` to `veribrain stats` (`src/commands/stats.ts`, `src/cli.ts`) plus `MAX_FLEET_REPOS = 20`, `runFleetStats`, `formatFleetStatsText`, `formatFleetStatsMarkdown`, and `Fleet*` type exports (`src/types.ts`, `src/index.ts`).
+  - Strictly human-only (`Exit 4` pre-flag agent denial for `--repos` / `--repos=` and inside `runFleetStats()`, leaving single-repo read-only `veribrain stats` and MCP `veribrain_stats` available to agents), strictly read-only (`0` writes across target repos), capped at `20` entries before `lstatSync` (`Exit 1`), and rejects incompatible flags (`--enable`, `--disable`, `--reset`, `--brain-dir`/`--brain`, `--repo-root`) with `Exit 1` after quarantine checks (`Exit 2`).
+  - Refactored single-repo math into `computeSingleRepoStatsCore` returning unrounded raw sums (`sumA0`, `sumA`, `sumB`, `sumTotal`, `sumMs`, active baseline opportunity & compiled totals) for exact compile-weighted fleet averages and active-repo weighted compression (`null` / `n/a` when zero active opportunity), scopes unique Zone `A0` prefixes strictly per `(repo, zone_a0_sha256)` with zero cross-repo KV-cache pooling, and ships explicit `FLEET_METHODOLOGY_NOTE`.
+  - Enforces raw-flag quarantine precedence (`Exit 2` across `--repos`, `--since`, `--format`, `--baseline-paths`, `--brain-dir`, `--repo-root`), pre-stat/intermediate-symlink confinement (`Exit 4`, preserving OS mount aliases while closing `VERIBRAIN_ISOLATION_SEGMENTS` & in-repo baseline symlink oracles), zero raw absolute path leakage in `text`/`md`/`json`/wrapped FS errors, pre-truncation secret-safe display labels (`app`, `app#2`, ...), `12`-line `stats --help`, `<= 80`-col ASCII output, and `1.6.0` package/CLI/MCP parity.
+- **General-Audience GitHub Documentation Rewrite (`v1.6.0`):**
+  - Rewrote [`README.md`](./README.md), [`docs/user-guide.md`](./docs/user-guide.md), [`docs/user-guide-plain-english.md`](./docs/user-guide-plain-english.md), and [`docs/mcp-clients.md`](./docs/mcp-clients.md) (plus light clarity updates to [`CONTRIBUTING.md`](./CONTRIBUTING.md)) to pair approachable plain-English mental models with complete `v1.6.0` technical workflows (`decide`/`sign`/`promote`/`prune`/`doctor`/`attest-test`/`check-citations`/`retro`/`stats`/`stats --repos`), all `7` MCP tools, offline/restricted workstation setup, and verified benchmark tables.
+
 ## [1.5.0] - 2026-12-06
 
 Expired Claim & Scar Hygiene Cleanup Wave (`PRG-5`: `PM-704`, `2/20 pts`; `PM-703` `PROPOSED`, `PM-505` `PARKED`), adding human-only `veribrain prune` while keeping the `7`-tool MCP server and `Zone A` compilation unchanged (`$0.00/mo` runtime, zero new runtime dependencies in `package.json`).
