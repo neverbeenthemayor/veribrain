@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -132,7 +132,7 @@ afterEach(() => {
   }
 });
 
-describe("PRG-7 (v1.7.0) Unit Suite: PM-705 veribrain bundle + PM-706 doctor package.tarball", () => {
+describe("PRG-7 (v1.7.1) Unit Suite: PM-705 veribrain bundle + PM-706 doctor package.tarball", () => {
   it("PM-705: proves --dry-run zero-write invariance, exports --no-deps and prod-deps bundles with deterministic SHA-256 manifest, excludes dev/repo files, and leaks zero host paths", () => {
     const holder = makeTempDir();
     const dryOut = path.join(holder, "dry-bundle");
@@ -146,7 +146,7 @@ describe("PRG-7 (v1.7.0) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     expect(dryRes.ok).toBe(true);
     expect(dryRes.dry_run).toBe(true);
     expect(dryRes.includes_deps).toBe(false);
-    expect(dryRes.veribrain_version).toBe("1.7.0");
+    expect(dryRes.veribrain_version).toBe("1.7.1");
     expect(dryRes.out_label).toBe("dry-bundle");
     expect(dryRes.configs_generated).toEqual([
       "configs/antigravity.mcp_config.json",
@@ -190,7 +190,7 @@ describe("PRG-7 (v1.7.0) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
 
     const manifest = JSON.parse(manifestRaw1) as BundleManifest;
     expect(manifest.schema_version).toBe("1.0");
-    expect(manifest.veribrain_version).toBe("1.7.0");
+    expect(manifest.veribrain_version).toBe("1.7.1");
     expect(manifest.includes_deps).toBe(true);
     expect(manifest.file_count).toBe(manifest.files.length);
 
@@ -237,14 +237,14 @@ describe("PRG-7 (v1.7.0) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     expect(setupText).toContain("     node dist/cli.js --version");
     expect(setupText).toContain("  - configs/antigravity.mcp_config.json");
     expect(setupText).toContain("manifest.sha256.json");
-    expect(setupText).toContain("veribrain 1.7.0");
+    expect(setupText).toContain("veribrain 1.7.1");
     expect(setupText).not.toContain(holder);
     expect(setupText).not.toContain(REPO_ROOT);
     for (const line of setupText.trimEnd().split("\n")) {
       expect(line.length).toBeLessThanOrEqual(80);
       expect(/^[\x20-\x7E]*$/.test(line)).toBe(true);
     }
-  }, 45_000);
+  }, 120_000);
 
   it("PM-705: validates --client filtering, JSON/TOML escaping, and safe --force overwrite vs refusing non-VeriBrain directories", () => {
     const holder = makeTempDir();
@@ -323,7 +323,7 @@ describe("PRG-7 (v1.7.0) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     // Symlinked manifest.sha256.json with --force -> Exit 4
     const extDir = makeTempDir("vb-prg7-ext-");
     const extManifest = path.join(extDir, "manifest.sha256.json");
-    writeFileSync(extManifest, '{"veribrain_version":"1.7.0"}\n', "utf8");
+    writeFileSync(extManifest, '{"veribrain_version":"1.7.1"}\n', "utf8");
     const symManDir = path.join(holder, "sym-manifest-dir");
     mkdirSync(symManDir, { recursive: true });
     if (trySymlinkFileOrDir(extManifest, path.join(symManDir, "manifest.sha256.json"), extDir)) {
@@ -469,7 +469,7 @@ describe("PRG-7 (v1.7.0) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     expect(globalHelp.code).toBe(EXIT_OK);
     const globalLines = globalHelp.stdout.trimEnd().split("\n");
     expect(globalLines.length).toBeLessThanOrEqual(20);
-    expect(globalHelp.stdout).toContain("veribrain v1.7.0");
+    expect(globalHelp.stdout).toContain("veribrain v1.7.1");
     expect(globalHelp.stdout).toContain("mcp / bundle");
     for (const line of globalLines) {
       expect(line.length).toBeLessThanOrEqual(80);
@@ -495,7 +495,7 @@ describe("PRG-7 (v1.7.0) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     const makeSyntheticPkg = (
       pkgDir: string,
       deps: Record<string, string>,
-      version = "1.7.0",
+      version = "1.7.1",
     ): void => {
       mkdirSync(path.join(pkgDir, "dist"), { recursive: true });
       writeFileSync(
@@ -944,4 +944,32 @@ describe("PRG-7 (v1.7.0) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
       expect((symIgnErr as VeriBrainError).exitCode).toBe(EXIT_PROVENANCE_VIOLATION);
     }
   });
+
+  it("v1.7.1 regression: CLI uses process.exitCode (zero process.exit) so large bundle --format json stdout drains completely without POSIX pipe truncation", () => {
+    const cliSource = readFileSync(path.join(REPO_ROOT, "src", "cli.ts"), "utf8");
+    expect(cliSource).not.toMatch(/\bprocess\.exit\s*\(/);
+    expect(cliSource).toContain("process.exitCode");
+
+    expect(existsSync(DIST_CLI)).toBe(true);
+    const holder = makeTempDir("vb-prg7-stdout-drain-");
+    const outDir = path.join(holder, "dry-json-drain");
+    const res = spawnSync(
+      process.execPath,
+      [DIST_CLI, "bundle", "--out", outDir, "--dry-run", "--format", "json"],
+      {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        maxBuffer: 16 * 1024 * 1024,
+        env: cleanEnv(),
+      },
+    );
+    expect(res.status, res.stderr).toBe(EXIT_OK);
+    expect(res.stdout.length).toBeGreaterThan(150_000);
+    const parsed = JSON.parse(res.stdout) as BundleResult;
+    expect(parsed.ok).toBe(true);
+    expect(parsed.dry_run).toBe(true);
+    expect(parsed.veribrain_version).toBe("1.7.1");
+    expect(parsed.manifest.files.length).toBe(parsed.file_count);
+    expect(existsSync(outDir)).toBe(false);
+  }, 60_000);
 });

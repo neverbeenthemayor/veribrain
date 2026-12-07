@@ -4,6 +4,15 @@ All notable changes to **VeriBrain** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.1] - 2026-12-07
+
+Linux/POSIX Piped-Stdout Flush Hotfix (`v1.7.1`), fixing truncated large CLI JSON outputs in CI while keeping the `7`-tool MCP server and `Zone A` compilation unchanged (`$0.00/mo`, zero new runtime dependencies).
+
+### Fixed
+
+- **POSIX Async-Pipe Stdout Truncation (`src/cli.ts`):** Replaced immediate `process.exit(...)` calls in `runCliEntrypoint()` and its `.catch()` handler with `process.exitCode` assignments so Node.js drains `stdout`/`stderr` completely before terminating on Linux/POSIX pipes (fixes `veribrain bundle --format json` ~`724 KB` payload truncation at byte `146,176` observed on Ubuntu GitHub Actions runners at `112476e`).
+- **Regression Coverage & `v1.7.1` Parity:** Added a CLI stdout-drain regression test in `tests/unit/prg7-bundle-packaging.test.ts` (asserting zero `process.exit(` calls in `src/cli.ts` plus full subprocess JSON parsing) and `16 MiB` `maxBuffer` guard in `tests/golden/prg7-v1.7.test.ts`, with `v1.7.1` parity across `package.json`, `package-lock.json`, CLI, MCP, and tests.
+
 ## [1.7.0] - 2026-12-07
 
 Offline Workstation Exporter & Package Tarball Guard Wave (`PRG-7`: `PM-705` + `PM-706`, `5/20 pts`; `PM-505` `PARKED`), adding human-only `veribrain bundle` and Check #9 (`package.tarball`) inside `veribrain doctor` while leaving the `7`-tool MCP server and `Zone A` compilation unchanged (`$0.00/mo` runtime, zero new runtime dependencies in `package.json`).

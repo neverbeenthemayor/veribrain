@@ -112,14 +112,14 @@ describe("PRG-5 (v1.5.0) Golden Acceptance Suite (PM-704 veribrain prune)", () =
       repository: { url: string };
       dependencies: Record<string, string>;
     };
-    expect(pkg.version).toBe("1.7.0");
+    expect(pkg.version).toBe("1.7.1");
     expect(pkg.bin.veribrain).toBe("dist/cli.js");
     expect(pkg.repository.url).toBe("git+https://github.com/neverbeenthemayor/veribrain.git");
     expect(Object.keys(pkg.dependencies).sort()).toEqual(["@modelcontextprotocol/sdk", "zod"]);
 
     const verRes = runDistCli(["--version"], REPO_ROOT);
     expect(verRes.status).toBe(EXIT_OK);
-    expect(verRes.stdout).toBe("veribrain 1.7.0\n");
+    expect(verRes.stdout).toBe("veribrain 1.7.1\n");
 
     const helpRes = runDistCli(["--help"], REPO_ROOT);
     expect(helpRes.status).toBe(EXIT_OK);

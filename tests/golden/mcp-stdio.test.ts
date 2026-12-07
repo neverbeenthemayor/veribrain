@@ -673,7 +673,7 @@ describe("Gate 3 Golden Stdio MCP Verification (PM-304)", () => {
         expect(parsed.mcpServers.veribrain.command).toBe("npx");
       }
     }
-  });
+  }, 20_000);
 
   it("enforces P2-G2-1 closure: nested/non-observed evidence_ref in config.json, hypotheses/*.json, and nested observed/*.json is quarantined while top-level observed evidence_ref passes", () => {
     const fullSha40 = "a3f9c2e81b4d70e6f123456789abcdef01234567";

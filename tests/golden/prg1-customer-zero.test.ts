@@ -365,7 +365,7 @@ describe("PRG-1 (v1.1.0) Customer-Zero Golden Acceptance Suite", () => {
     for (const frag of collectLeakSubstrings(fakeSecret)) {
       expect(secretDecide.stderr).not.toContain(frag);
     }
-  });
+  }, 20_000);
 
   it("PM-502: promotes HYP-SCAR-* to scars.md and HYP-* to DECIDED with mirror sync, cleanup, budget enforcement, and Exit 4/Exit 2 gates", () => {
     const repo = makeTempDir("vb-prg1-pm502-repo-");

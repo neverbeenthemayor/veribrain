@@ -74,7 +74,7 @@ import {
   type ZoneALayout,
 } from "./types.js";
 
-const CLI_VERSION = "1.7.0";
+const CLI_VERSION = "1.7.1";
 const MAX_COLS = 80;
 
 const HELP_TEXT = [
@@ -2100,7 +2100,8 @@ async function runCliEntrypoint(argv: readonly string[]): Promise<void> {
     } catch (err) {
       if (err instanceof VeriBrainError) {
         process.stderr.write(formatCliError(err));
-        process.exit(err.exitCode);
+        process.exitCode = err.exitCode;
+        return;
       }
       const rawDetail = err instanceof Error ? err.message : String(err);
       const hasSensitive = scanTextForQuarantine(rawDetail, { claimId: "mcp" }) !== null;
@@ -2116,12 +2117,13 @@ async function runCliEntrypoint(argv: readonly string[]): Promise<void> {
         fix: "Inspect inputs and re-run veribrain eval.",
       });
       process.stderr.write(formatCliError(fallback));
-      process.exit(EXIT_ERROR);
+      process.exitCode = EXIT_ERROR;
+      return;
     }
   }
 
-  const code = runCli(argv);
-  process.exit(code);
+  // Let Node drain stdout/stderr completely before exiting on POSIX async pipes.
+  process.exitCode = runCli(argv);
 }
 
 if (isExecutedDirectly()) {
@@ -2132,6 +2134,6 @@ if (isExecutedDirectly()) {
         ? "Fatal MCP server error (redacted)."
         : msg;
     process.stderr.write(`ERROR [EXIT 1] MCP_FATAL: ${safe}\n`);
-    process.exit(EXIT_ERROR);
+    process.exitCode = EXIT_ERROR;
   });
 }

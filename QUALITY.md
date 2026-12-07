@@ -1,9 +1,9 @@
 # VeriBrain — Active Quality Gate & Defect Register
 
-- **Owner:** Chief Quality Engineer (CQE) · **Release Baseline:** `PRG-7` (`v1.7.0`, `2026-12-07`)
+- **Owner:** Chief Quality Engineer (CQE) · **Release Baseline:** `PRG-7` (`v1.7.1` hotfix, `2026-12-07`)
 - **Separation of Duties:** CQE owns `QUALITY.md`, Golden Context Eval verification (`tests/golden/**`), Stage 2 Colab benchmarks, and developer personas (`docs/qa-user-personas.md`); NEVER edits `src/**`, `tests/unit/**`, or `benchmarks/**`.
 
-## 1. Release Gate Bar (`v1.7.0`)
+## 1. Release Gate Bar (`v1.7.1`)
 - **Automated CI (Node 24):** `npm audit --omit=dev` (`& --audit-level=high`), `npx tsc --noEmit`, `npm run lint` (`0` warnings), `npm run build`, `npm test` (`29/29` Vitest Golden + Unit suites), Linux `RT-PRV-18` red-team (`129/129`), `dist/cli.js` LF shebang, `veribrain eval --strict`, `veribrain check-citations`, `npm publish --dry-run` (`0` warnings), and `bootstrap_startup.py --verify .`.
 - **Verification Pillars:**
   1. **5 `$0` Golden Context Evals (`eval-1..5`):** Byte-identical Zone A prefix SHA-256; zero silent `P0`/`P1` truncation (`exit 3`); stale exclusion; fail-closed PII/secret quarantine (`exit 2`); `<untrusted_hint>` injection containment.
@@ -16,7 +16,7 @@
 | Check / Suite | Verdict | Observed Evidence |
 |---|---|---|
 | Typecheck, Lint & Audit | `PASS` | `npx tsc --noEmit` (`0` errors), `npm run lint` (`57` files, `0` errors), `npm audit --omit=dev` & `--audit-level=high` (`0` vulns via `cross-spawn@7.1.2`). |
-| Full Vitest Suite (`npm test`) | `PASS` | `29/29` test files passed, `109/109` tests passed (`prg7-bundle-packaging.test.ts` `5/5`, `prg7-v1.7.test.ts` `1/1`, `cli-diff.test.ts` `3/3`, `prg2`–`prg6` updated `1.7.0`). |
+| Full Vitest Suite (`npm test`) | `PASS` | `29/29` test files passed, `110/110` tests passed (`prg7-bundle-packaging.test.ts` `6/6`, `prg7-v1.7.test.ts` `1/1`, `cli-diff.test.ts` `3/3`, `prg2`–`prg6` updated `1.7.1`). |
 | PRG-7 Bundle & Guard Suites | `PASS` | Proved deterministic SHA-256 manifest, zero `.brain`/`.git`/`src`/`tests`/`benchmarks` bundled, standalone isolated-cwd CLI + `7`-tool MCP, hoisted/nested dep closure & collision guard, `--dry-run` invariance, `--no-deps`, `--force` guard, agent `Exit 4`, quarantine `Exit 2`, symlink/ancestor/dep confinement (`Exit 4`), `12`-line `bundle --help`, and all `package.tarball` branches (`.npmignore` subpath negation, `"files"`, `private: true`, `--strict` `Exit 1`). |
 | Red-Team, Dogfood & Docs | `PASS` | `run_redteam.mjs` `129/129` (`0%` escape, `0` leaks); `eval --strict`, `check-citations` (`35` files, `3` citations, `0` drift), `doctor` (`[PASS] package.tarball`), `bundle --out ../veribrain-offline --dry-run` (`exit 0`), `lint-text` (`0` hits on 4 updated docs), `0` broken links. |
 
@@ -33,3 +33,4 @@
 | **DEF-001** | `P1` | `loadBrain` / `compileContext` (`< 15 ms` p95) | `VERIFIED_CLOSED` | Stat-validated read cache + `--no-file-parallelism`: warm MCP `p95=4.728 ms`, latency bench `p95 < 15 ms`. |
 | **DEF-002** | `P1` | `expandSubCandidates` (`src/quarantine.ts`) | `VERIFIED_CLOSED` | Splitting on `/[&:@]/` closes prose hash bypass while preserving validated `evidence_ref` allowlist (`eval-4` `12/12`). |
 | **P2-G2-1** | `P2` | `scanDecodedJsonStrings` (`src/schema.ts`) | `VERIFIED_CLOSED` | Hash-ref exemption scoped strictly to top-level `observed/*.json` `evidence_ref` (`depth===1`). |
+| **DEF-PRG7-1** | `P1` | `runCliEntrypoint` (`src/cli.ts`, POSIX CI) | `VERIFIED_CLOSED` | Replaced `process.exit(...)` with `process.exitCode` so ~724 KB `bundle --format json` drains cleanly on Linux (`v1.7.1`, regression test, `16 MiB` `maxBuffer`; CQE `PASS`). |

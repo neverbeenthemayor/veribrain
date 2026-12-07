@@ -30,7 +30,7 @@ import {
 
 export { printMcpClientConfig };
 
-const MCP_SERVER_VERSION = "1.7.0";
+const MCP_SERVER_VERSION = "1.7.1";
 
 export interface VeriBrainMcpServerOptions {
   brainDir?: string;

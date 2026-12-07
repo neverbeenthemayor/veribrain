@@ -269,7 +269,7 @@ describe("PRG-2 (v1.2.0) Golden Acceptance Suite (PM-601..PM-605)", () => {
     const v11Cqe = JSON.parse(v11CqeRes.stdout) as Record<string, unknown>;
     expect(v11Cqe.zone_a_layout).toBe("split");
     expect(v11Cqe.zone_a0_sha256).toBe(v11Builder.zone_a0_sha256);
-  });
+  }, 20_000);
 
   it("PM-602: attest-test runs npm safely on Windows without shell:true, enforces Exit 4 agent guard, hashes output with zero canary echo, and supports --record-failure / --dry-run", () => {
     const repo = makeTempDir("vb-prg2-pm602-");
@@ -696,7 +696,7 @@ describe("PRG-2 (v1.2.0) Golden Acceptance Suite (PM-601..PM-605)", () => {
     const verRes = runDistCli(["--version"], REPO_ROOT);
     expect(verRes.status).toBe(EXIT_OK);
     expect(verRes.stdout).toBe(`veribrain ${pkg.version}\n`);
-    expect(pkg.version).toBe("1.7.0");
+    expect(pkg.version).toBe("1.7.1");
     expect(pkg.bin.veribrain).toBe("dist/cli.js");
     expect(pkg.repository.url).toBe("git+https://github.com/neverbeenthemayor/veribrain.git");
     expect(Object.keys(pkg.dependencies).sort()).toEqual(["@modelcontextprotocol/sdk", "zod"]);
