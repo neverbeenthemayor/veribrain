@@ -664,7 +664,14 @@ export interface FleetStatsResult {
 export type DoctorCheckStatus = "PASS" | "WARN" | "FAIL" | "INFO";
 export type DoctorFormat = "text" | "md" | "json";
 export type DoctorMaturityLevel = "L0" | "L1" | "L2" | "L3" | "L4";
-export type DoctorCheckTier = "brain" | "eval" | "tier1" | "tier2" | "tier3" | "telemetry";
+export type DoctorCheckTier =
+  | "brain"
+  | "eval"
+  | "tier1"
+  | "tier2"
+  | "tier3"
+  | "telemetry"
+  | "packaging";
 
 export type DoctorCheckId =
   | "brain.present"
@@ -674,7 +681,8 @@ export type DoctorCheckId =
   | "tier2.observed"
   | "tier3.scars"
   | "tier3.hypotheses"
-  | "telemetry.stats";
+  | "telemetry.stats"
+  | "package.tarball";
 
 export interface DoctorCheck {
   id: DoctorCheckId;
@@ -759,6 +767,61 @@ export interface PruneResult {
     scar: number;
   };
   mirrored_to: string[];
+}
+
+export const VALID_BUNDLE_CLIENTS = [
+  "antigravity",
+  "claude-code",
+  "cursor",
+  "codex",
+  "all",
+] as const;
+export type BundleClientTarget = (typeof VALID_BUNDLE_CLIENTS)[number];
+export type BundleFormat = "text" | "json";
+
+export interface BundleOptions {
+  out: string;
+  client?: BundleClientTarget;
+  nodePath?: string;
+  targetDir?: string;
+  brainDir?: string;
+  repoRoot?: string;
+  noDeps?: boolean;
+  dryRun?: boolean;
+  force?: boolean;
+  format?: BundleFormat;
+  packageRoot?: string;
+  envVars?: NodeJS.ProcessEnv;
+}
+
+export interface BundleManifestEntry {
+  path: string;
+  bytes: number;
+  sha256: string;
+}
+
+export interface BundleManifest {
+  schema_version: "1.0";
+  veribrain_version: string;
+  includes_deps: boolean;
+  file_count: number;
+  total_bytes: number;
+  files: BundleManifestEntry[];
+}
+
+export interface BundleResult {
+  ok: boolean;
+  dry_run: boolean;
+  out_label: string;
+  veribrain_version: string;
+  client: BundleClientTarget;
+  includes_deps: boolean;
+  file_count: number;
+  total_bytes: number;
+  configs_generated: string[];
+  manifest_path: string;
+  manifest_sha256: string;
+  manifest: BundleManifest;
 }
 
 export interface VeriBrainErrorInit {

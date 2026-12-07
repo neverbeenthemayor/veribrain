@@ -1,6 +1,6 @@
-# VeriBrain — Plain-English Guide for Everyone (`v1.6.0`)
+# VeriBrain — Plain-English Guide for Everyone (`v1.7.0`)
 
-> **Want every CLI flag, YAML field, and CI pipeline snippet?** Check out the [**Technical User Guide**](./user-guide.md) or [**MCP Client Setup**](./mcp-clients.md). This companion guide explains the exact same VeriBrain (`v1.6.0`) in everyday language with zero jargon required.
+> **Want every CLI flag, YAML field, and CI pipeline snippet?** Check out the [**Technical User Guide**](./user-guide.md) or [**MCP Client Setup**](./mcp-clients.md). This companion guide explains the exact same VeriBrain (`v1.7.0`) in everyday language with zero jargon required.
 
 ---
 
@@ -55,7 +55,8 @@ When an AI assistant asks VeriBrain *"What do I need to know before touching cod
 
 ### Superpower 3: One-Command Human Helpers (No Hashing Math!)
 You never need to edit hashes by hand or clean JSON folders manually:
-- **`veribrain doctor`:** Gives you an instant **L0–L4 Health Checkup** and tells you the exact next command to run.
+- **`veribrain doctor`:** Runs **9 instant health checks** (`L0`–`L4`), including checking that your `package.json` or `.npmignore` won't accidentally pack `.brain/` into a public npm release, and prints the exact next command to run.
+- **`veribrain bundle`:** Lets you carry VeriBrain onto a locked-down work laptop — exports a clean folder (`dist/`, required dependencies, client configs, setup notes, and SHA-256 checksums) with zero `.brain/` files included.
 - **`veribrain decide` & `sign`:** Writes and applies the tamper-evident digital wax seal to new or edited rules automatically.
 - **`veribrain attest-test`:** Runs your test suite safely and stamps an honest inspection sticker right afterward.
 - **`veribrain promote` & `prune`:** Moves approved suggestions into permanent Warning Signs or Blueprints (`promote`), and sweeps away expired stickers and drafts (`prune`) in one safe command.
@@ -159,12 +160,12 @@ Every command finishes with a simple status code (`0` to `4`):
 | **`1`** | **Checklist Item Needs Attention** | A typo in a command, an expired sticker under `--strict`, missing target repo, or `scars.md` hit its `4 KB` cap. Run `npx veribrain doctor` or `npx veribrain prune --dry-run` (or follow the on-screen `fix:` hint). |
 | **`2`** | **Metal Detector Tripped** | VeriBrain spotted a password, API key, phone number, or unapproved email and stopped before anything leaked. Run `npx veribrain lint-text <file>` to pinpoint the match, or allowlist an intentional safe domain in `.brain/config.json`. |
 | **`3`** | **Binder Too Full** | Your must-keep `P0`/`P1` blueprints exceed your prompt token limit. Raise `default_max_tokens` in `.brain/config.json`, change non-critical rules to `P2`, or retire old rules. |
-| **`4`** | **Tamper Seal or Permission Block** | A signed rule was edited without re-sealing (run `npx veribrain sign <file>`), an AI tried a human-only/CI command (`decide`, `sign`, `promote`, `prune`, `observe`, `attest-test`, `stats --repos`), or a symlink/unsafe path was blocked. |
+| **`4`** | **Tamper Seal or Permission Block** | A signed rule was edited without re-sealing (run `npx veribrain sign <file>`), an AI tried a human-only/CI command (`decide`, `sign`, `promote`, `prune`, `observe`, `attest-test`, `bundle`, `stats --repos`), or a symlink/unsafe path was blocked. |
 
 ---
 
 ## Want the Deeper Technical View?
-- **Technical User Guide (`v1.6.0` flags, schemas & CI YAML):** [`docs/user-guide.md`](./user-guide.md)
+- **Technical User Guide (`v1.7.0` flags, schemas & CI YAML):** [`docs/user-guide.md`](./user-guide.md)
 - **MCP Setup Reference (4 AI Clients, Windows Tips & Offline Workstations):** [`docs/mcp-clients.md`](./mcp-clients.md)
 - **Architecture & Threat Model (`RFC-001`):** [`docs/RFC-001-veribrain-architecture.md`](./RFC-001-veribrain-architecture.md)
 - **Engineering Story & Live Calibration Results:** [`docs/blog-veribrain-post.md`](./blog-veribrain-post.md)

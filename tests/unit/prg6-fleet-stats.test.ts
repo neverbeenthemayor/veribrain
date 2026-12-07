@@ -520,7 +520,7 @@ describe("PRG-6 (v1.6.0) PM-703 Unit Suite: Fleet Stats (veribrain stats --repos
     expect(globalHelp.code).toBe(EXIT_OK);
     const globalHelpLines = globalHelp.stdout.trimEnd().split("\n");
     expect(globalHelpLines.length).toBeLessThanOrEqual(20);
-    expect(globalHelp.stdout).toContain("veribrain v1.6.0");
+    expect(globalHelp.stdout).toContain("veribrain v1.7.0");
     for (const line of globalHelpLines) {
       expect(line.length).toBeLessThanOrEqual(80);
       expect(/^[\x20-\x7E]*$/.test(line)).toBe(true);

@@ -27,3 +27,4 @@
 /src/commands/stats.ts @neverbeenthemayor
 /src/commands/doctor.ts @neverbeenthemayor
 /src/commands/prune.ts @neverbeenthemayor
+/src/commands/bundle.ts @neverbeenthemayor

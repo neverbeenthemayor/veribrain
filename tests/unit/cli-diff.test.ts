@@ -58,7 +58,7 @@ describe("CLI ergonomics and weekly 1-screen diff", () => {
   it("renders concise plain-ASCII global --help (<= 20 lines) and per-command <cmd> --help (<= 12 lines, <= 80 cols)", () => {
     const verRes = captureCli(["--version"]);
     expect(verRes.code).toBe(EXIT_OK);
-    expect(verRes.stdout).toBe("veribrain 1.6.0\n");
+    expect(verRes.stdout).toBe("veribrain 1.7.0\n");
 
     const res = captureCli(["--help"]);
     expect(res.code).toBe(EXIT_OK);
@@ -88,6 +88,7 @@ describe("CLI ergonomics and weekly 1-screen diff", () => {
       "lint-text",
       "hooks",
       "mcp",
+      "bundle",
     ]) {
       const sub = captureCli([cmd, "--help"]);
       expect(sub.code).toBe(EXIT_OK);

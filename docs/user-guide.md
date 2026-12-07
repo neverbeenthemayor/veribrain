@@ -1,4 +1,4 @@
-# VeriBrain User Guide (`v1.6.0`)
+# VeriBrain User Guide (`v1.7.0`)
 
 A practical step-by-step manual for running **VeriBrain** across **Antigravity**, **Claude Code**, **Cursor**, **Codex**, and **GitHub Actions CI** — whether on a single repository, a multi-repo fleet, or an offline workstation.
 
@@ -17,7 +17,7 @@ Instead of a cloud vector database or overnight LLM summarizer, VeriBrain puts a
 | `.brain/scars.md` | **Tier 3 (Caution)** | **Human promotes** (`promote` / `prune`) | `<= 30 days`, `< 4,096 B` total, linked to real test | **Zone B** inside `<untrusted_hint non_authoritative="true">` |
 | `.brain/hypotheses/*.json` | **Tier 3 (`HYPOTHESIS`)** | **AI Agents** (via MCP) | `<= 7 days` | **Zone B** inside `<untrusted_hint non_authoritative="true">` |
 
-**Core Invariant:** AI agents can **read** verified context and **propose** short-lived Tier 3 drafts, but they can **never** sign `decided/` rules, forge `observed/` checks, prune/mutate metrics, scan sibling repos via `--repos`, or bypass secret/PII quarantine (Exit `2`, zero raw secret echo).
+**Core Invariant:** AI agents can **read** verified context and **propose** short-lived Tier 3 drafts, but they can **never** sign `decided/` rules, forge `observed/` checks, prune/mutate metrics, scan sibling repos via `--repos`, export offline bundles via `bundle`, or bypass secret/PII quarantine (Exit `2`, zero raw secret echo).
 
 ---
 
@@ -28,7 +28,7 @@ Instead of a cloud vector database or overnight LLM summarizer, VeriBrain puts a
 ### Option A — Published npm Package (Fastest)
 ```bash
 npx -y veribrain --version
-# Expected: veribrain 1.6.0
+# Expected: veribrain 1.7.0
 
 # Optional global install:
 npm install -g veribrain
@@ -43,10 +43,10 @@ npm run build
 npm link
 
 veribrain --version
-# Expected: veribrain 1.6.0
+# Expected: veribrain 1.7.0
 ```
 
-*(If npm or GitHub is blocked on a work machine, you can unpack Node 24 LTS Portable + a `.tgz` or prebuilt repo folder and invoke `node <abs-path-to-veribrain>/dist/cli.js <command>` directly. See [Offline / Restricted Workstation Setup](./mcp-clients.md#offline--restricted-workstation-setup).)*
+*(If npm or GitHub is blocked on a work machine, run `npx veribrain bundle --out ../veribrain-offline --node-path "C:/tools/node-v24-win-x64/node.exe"` on a connected machine to pack `dist/`, production `node_modules/`, client MCP configs, and a `manifest.sha256.json` checksum file alongside Node 24 LTS Portable. See [Offline / Restricted Workstation Setup](./mcp-clients.md#offline--restricted-workstation-setup).)*
 
 ---
 
@@ -73,7 +73,7 @@ This scaffolds:
 └── hypotheses/                        # Agent Tier 3 drafts & scar proposals
 ```
 
-Verify the store, check your `L0`–`L4` readiness score, and test compiling a briefing:
+Verify the store, check your `L0`–`L4` readiness & npm tarball exclusion (`9` checks including `package.tarball`), and test compiling a briefing:
 
 ```bash
 npx veribrain eval --strict
@@ -178,7 +178,7 @@ npx veribrain mcp --print-config cursor      --brain-dir .brain --repo-root .
 npx veribrain mcp --print-config codex       --brain-dir .brain --repo-root .
 ```
 
-See [`docs/mcp-clients.md`](./mcp-clients.md) for Windows `cmd /c` / direct `node` setups, multi-project isolation (`veribrain-project-a`, `veribrain-project-b`), and offline installation.
+See [`docs/mcp-clients.md`](./mcp-clients.md) for Windows `cmd /c` / direct `node` setups, multi-project isolation (`veribrain-project-a`, `veribrain-project-b`), and exporting an air-gapped workstation bundle with `veribrain bundle --out <dir>` (`--client`, `--node-path`, `--target-dir`, `--no-deps`, `--dry-run`, `--force`, `--format text|json`).
 
 Each connected MCP server exposes **7 fail-closed tools**:
 1. `veribrain_compile_context` *(read-only)* — Compiles byte-frozen Zone A (`zone_a_sha256`), cited Zone B, included claim IDs, and compile telemetry.
@@ -252,4 +252,4 @@ npx veribrain stats --repos ./service-api,./web-app,./docs-site --since 30d --fo
 | **`1`** | `ERROR` / `EVAL_FAIL` | Invalid flag, expired claim under `--strict`, citation drift (`check-citations`), missing `--repos` target, `> 20` repos in `--repos`, or `scars.md >= 4,096 B`. Follow the `fix:` hint (or run `veribrain doctor` / `prune`). |
 | **`2`** | `QUARANTINE_VIOLATION` | Secret, API key, high-entropy token, phone number, or unwhitelisted email detected (`0` stdout bytes, `0` raw secret echo). Run `veribrain lint-text <file>`, remove the secret, or allowlist a safe domain in `config.json`. |
 | **`3`** | `BUDGET_INFEASIBLE` | Zone A + pinned `P0`/`P1` claims exceed `--max-tokens`. Raise `default_max_tokens`, move guidelines to `P2`, or supersede obsolete `DEC-*` files. |
-| **`4`** | `PROVENANCE_VIOLATION` | `sha256_body` mismatch (re-seal with `veribrain sign`), agent attempting human/CI commands (`init --signed-by`, `decide`, `sign`, `promote`, `prune`, `observe`, `attest-test`, `stats --enable|--disable|--reset|--repos`), or path confinement/symlink violation. |
+| **`4`** | `PROVENANCE_VIOLATION` | `sha256_body` mismatch (re-seal with `veribrain sign`), agent attempting human/CI commands (`init --signed-by`, `decide`, `sign`, `promote`, `prune`, `observe`, `attest-test`, `bundle`, `stats --enable|--disable|--reset|--repos`), or path confinement/symlink violation. |

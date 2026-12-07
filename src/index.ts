@@ -1,4 +1,5 @@
 export { attestTest } from "./commands/attest-test.js";
+export { bundleVeriBrain, formatBundleText } from "./commands/bundle.js";
 export { checkCitations } from "./commands/check-citations.js";
 export { decideRule, signDecidedFile } from "./commands/decide.js";
 export { generateBrainDiff, parseSinceWindowMs } from "./commands/diff.js";
@@ -162,6 +163,12 @@ export {
   type AttestTestOptions,
   type AttestTestResult,
   type BrainConfig,
+  type BundleClientTarget,
+  type BundleFormat,
+  type BundleManifest,
+  type BundleManifestEntry,
+  type BundleOptions,
+  type BundleResult,
   type CheckCitationsOptions,
   type CheckCitationsResult,
   type CitationIssue,
@@ -254,6 +261,7 @@ export {
   type StatsFormat,
   type StatsOptions,
   type StatsResult,
+  VALID_BUNDLE_CLIENTS,
   VALID_DECIDED_STATUSES,
   VALID_ENVS,
   VALID_ISSUERS,

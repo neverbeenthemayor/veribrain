@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { attestTest } from "./commands/attest-test.js";
+import { bundleVeriBrain, formatBundleText } from "./commands/bundle.js";
 import { checkCitations } from "./commands/check-citations.js";
 import { decideRule, signDecidedFile } from "./commands/decide.js";
 import { generateBrainDiff } from "./commands/diff.js";
@@ -37,6 +38,9 @@ import {
 } from "./schema.js";
 import {
   type AttestTestOptions,
+  type BundleClientTarget,
+  type BundleFormat,
+  type BundleOptions,
   type CheckCitationsOptions,
   type CompileOptions,
   type DecideOptions,
@@ -70,7 +74,7 @@ import {
   type ZoneALayout,
 } from "./types.js";
 
-const CLI_VERSION = "1.6.0";
+const CLI_VERSION = "1.7.0";
 const MAX_COLS = 80;
 
 const HELP_TEXT = [
@@ -90,7 +94,7 @@ const HELP_TEXT = [
   "  stats            Local $0 ROI & token-savings telemetry [--since 30d]",
   "  lint-text        Dry-run quarantine check on any file [--format text|json]",
   "  hooks            Install Git hooks or print CI YAML [install --print-ci]",
-  "  mcp              Run stdio MCP server (7 tools) [--print-config <client>]",
+  "  mcp / bundle     Run stdio MCP (7 tools) or export offline bundle (human)",
   "",
   "Options: --brain-dir/--brain <p> | --repo-root <p> | --help | --version",
   "Exits:   0 ok | 1 error/eval | 2 quarantine | 3 budget | 4 provenance",
@@ -317,6 +321,21 @@ const SUBCOMMAND_HELP: Record<string, string> = {
     "  --repo-root <path>    Repository root path (default: cwd)",
     "",
   ].join("\n"),
+  bundle: [
+    "Usage: veribrain bundle --out <dir> [options]",
+    "",
+    "Export offline workstation bundle, configs & SHA-256 manifest (human only).",
+    "",
+    "Options:",
+    "  --out <dir>           Output directory (required; outside repo/.brain)",
+    "  --client <target>     antigravity | claude-code | cursor | codex | all",
+    "  --node-path <path>    Node binary path in configs (default: node)",
+    "  --target-dir <path>   Bundle path in configs (default: <BUNDLE_DIR>)",
+    "  --no-deps | --dry-run Skip prod node_modules or preview without writes",
+    "  --force               Overwrite existing VeriBrain bundle; --format text|json",
+    "Exits: 0 ok | 1 error | 2 quarantine | 4 provenance/agent",
+    "",
+  ].join("\n"),
 };
 
 export interface CliIo {
@@ -371,6 +390,10 @@ const VALUE_FLAGS = new Set([
   "priority",
   "since",
   "print-config",
+  "out",
+  "client",
+  "node-path",
+  "target-dir",
 ]);
 
 const REPEATABLE_FLAGS = new Set(["mirror-dir", "arg"]);
@@ -389,6 +412,7 @@ const BOOLEAN_FLAGS = new Set([
   "enable",
   "disable",
   "reset",
+  "no-deps",
 ]);
 
 const COMMANDS_WITH_POSITIONAL = new Set(["sign", "promote", "lint-text", "hooks"]);
@@ -715,6 +739,16 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
         rule: "agent_prune_denied",
         detail: "Agents cannot run veribrain prune (human-only cleanup command).",
         fix: "Ask a human owner to run veribrain prune outside agent mode.",
+      });
+    }
+    if (!hasHelpOrVersion && isAgentEnvironment(envVars) && peekCliCommand(argv) === "bundle") {
+      throw new VeriBrainError({
+        exitCode: EXIT_PROVENANCE_VIOLATION,
+        code: "PROVENANCE_VIOLATION",
+        claimId: "bundle",
+        rule: "agent_bundle_denied",
+        detail: "Agents cannot export offline workstation bundles via veribrain bundle.",
+        fix: "Ask a human owner to run veribrain bundle outside agent mode.",
       });
     }
 
@@ -1798,6 +1832,124 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
           MAX_COLS,
         );
         io.stdout(`${receipt}\n`);
+        return EXIT_OK;
+      }
+
+      case "bundle": {
+        if (isAgentEnvironment(envVars)) {
+          throw new VeriBrainError({
+            exitCode: EXIT_PROVENANCE_VIOLATION,
+            code: "PROVENANCE_VIOLATION",
+            claimId: "bundle",
+            rule: "agent_bundle_denied",
+            detail: "Agents cannot export offline workstation bundles via veribrain bundle.",
+            fix: "Ask a human owner to run veribrain bundle outside agent mode.",
+          });
+        }
+
+        // Quarantine-scan ALL raw string flags BEFORE missing-flag, unsupported-flag, or enum checks (Exit 2 wins!)
+        const rawOutFlag = getStringFlag(flags, "out");
+        const rawClientFlag = getStringFlag(flags, "client");
+        const rawNodePathFlag = getStringFlag(flags, "node-path");
+        const rawTargetDirFlag = getStringFlag(flags, "target-dir");
+        const rawFormatFlag = getStringFlag(flags, "format");
+        const rawFlagPairs: ReadonlyArray<[string | undefined, string]> = [
+          [rawOutFlag, "out"],
+          [rawClientFlag, "client"],
+          [rawNodePathFlag, "node_path"],
+          [rawTargetDirFlag, "target_dir"],
+          [brainDir, "brain_dir"],
+          [repoRoot, "repo_root"],
+          [rawFormatFlag, "format"],
+        ];
+        for (const [val, field] of rawFlagPairs) {
+          if (val !== undefined) {
+            assertQuarantineClean(val, {
+              claimId: "bundle",
+              field,
+              allowHashRefExemption: false,
+            });
+          }
+        }
+
+        const allowedBundleFlags = new Set([
+          "out",
+          "client",
+          "node-path",
+          "target-dir",
+          "brain-dir",
+          "repo-root",
+          "no-deps",
+          "dry-run",
+          "force",
+          "format",
+        ]);
+        for (const flagName of flags.keys()) {
+          if (!allowedBundleFlags.has(flagName)) {
+            throw new VeriBrainError({
+              exitCode: EXIT_ERROR,
+              code: "CLI_ERROR",
+              claimId: "bundle",
+              rule: "unsupported_bundle_flag",
+              detail: "Unsupported option passed to veribrain bundle.",
+              fix: "Run veribrain bundle --help to see supported options.",
+            });
+          }
+        }
+        if (multiFlags.size > 0 || passthroughArgs.length > 0) {
+          throw new VeriBrainError({
+            exitCode: EXIT_ERROR,
+            code: "CLI_ERROR",
+            claimId: "bundle",
+            rule: "unsupported_bundle_flag",
+            detail: "Unsupported option or passthrough argument passed to veribrain bundle.",
+            fix: "Run veribrain bundle --help to check command syntax.",
+          });
+        }
+
+        const formatRaw = (rawFormatFlag ?? "text").trim().toLowerCase();
+        if (formatRaw !== "text" && formatRaw !== "json") {
+          throw new VeriBrainError({
+            exitCode: EXIT_ERROR,
+            code: "CLI_ERROR",
+            claimId: "bundle",
+            rule: "invalid_format",
+            detail: "--format must be text or json.",
+            fix: "Pass --format text|json.",
+          });
+        }
+
+        if (rawOutFlag === undefined || rawOutFlag.trim().length === 0) {
+          throw new VeriBrainError({
+            exitCode: EXIT_ERROR,
+            code: "CLI_ERROR",
+            claimId: "bundle",
+            rule: "missing_out",
+            detail: "Command bundle requires --out <dir>.",
+            fix: "Run veribrain bundle --out <dir> [--dry-run].",
+          });
+        }
+
+        const bundleOpts: BundleOptions = {
+          out: rawOutFlag,
+          noDeps: flags.get("no-deps") === true,
+          dryRun: flags.get("dry-run") === true,
+          force: flags.get("force") === true,
+          format: formatRaw as BundleFormat,
+          envVars,
+        };
+        if (rawClientFlag !== undefined) bundleOpts.client = rawClientFlag as BundleClientTarget;
+        if (rawNodePathFlag !== undefined) bundleOpts.nodePath = rawNodePathFlag;
+        if (rawTargetDirFlag !== undefined) bundleOpts.targetDir = rawTargetDirFlag;
+        if (brainDir !== undefined) bundleOpts.brainDir = brainDir;
+        if (repoRoot !== undefined) bundleOpts.repoRoot = repoRoot;
+
+        const res = bundleVeriBrain(bundleOpts);
+        if (formatRaw === "json") {
+          io.stdout(`${JSON.stringify(res, null, 2)}\n`);
+        } else {
+          io.stdout(formatBundleText(res));
+        }
         return EXIT_OK;
       }
 

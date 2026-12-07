@@ -1,4 +1,4 @@
-# VeriBrain (`v1.6.0`)
+# VeriBrain (`v1.7.0`)
 
 **Shared, trustworthy project memory for AI coding tools — running 100% locally at `$0.00/month`.**
 
@@ -59,7 +59,7 @@ npx veribrain init --signed-by "Your Name"
 # Run strict schema, signature, quarantine, and budget checks ($0.00)
 npx veribrain eval --strict
 
-# View guided L0-L4 maturity status and copy-paste next steps
+# View guided L0-L4 maturity status and packaging safety (9 checks + copy-paste fixes)
 npx veribrain doctor
 ```
 
@@ -106,6 +106,9 @@ npx veribrain observe \
 
 # Generate MCP config for Antigravity, Claude Code, Cursor, or Codex
 npx veribrain mcp --print-config antigravity
+
+# Export a self-contained offline workstation bundle + configs + SHA-256 manifest (human only)
+npx veribrain bundle --out ../veribrain-offline --client all
 ```
 
 ---
@@ -124,7 +127,7 @@ VeriBrain runs a local `stdio` MCP server (`@modelcontextprotocol/sdk`) on your 
 | `veribrain_status` | **Read-Only** | Reports `.brain/` health, counts, `scars.md` byte budget, expired counts, pending scar proposals, and `eval` verdict |
 | `veribrain_stats` | **Read-Only** | Reports opt-in single-repo compile telemetry, Zone `A0` prefix reuse, baseline doc compression, and methodology notes (`since`, `format`) |
 
-*(Note: Multi-repo fleet rollup `veribrain stats --repos <csv>` is intentionally human-only via CLI and never exposed as an MCP tool so agents cannot enumerate sibling repositories.)*
+*(Note: Multi-repo fleet rollup `veribrain stats --repos <csv>` and offline export `veribrain bundle` are intentionally human-only via CLI and never exposed as MCP tools.)*
 
 ---
 
@@ -162,7 +165,7 @@ Every number below is directly reproduced by committed scripts and artifacts in 
 ## Documentation & License
 
 - **Plain-English User Guide (Everyone):** [`docs/user-guide-plain-english.md`](./docs/user-guide-plain-english.md)
-- **Technical User Guide (`v1.6.0` Full Reference):** [`docs/user-guide.md`](./docs/user-guide.md)
+- **Technical User Guide (`v1.7.0` Full Reference):** [`docs/user-guide.md`](./docs/user-guide.md)
 - **Local `stdio` MCP Client Setup & Offline Guide:** [`docs/mcp-clients.md`](./docs/mcp-clients.md)
 - **Architecture Specification:** [`docs/RFC-001-veribrain-architecture.md`](./docs/RFC-001-veribrain-architecture.md)
 - **Engineering Story & Live Calibration:** [`docs/blog-veribrain-post.md`](./docs/blog-veribrain-post.md)

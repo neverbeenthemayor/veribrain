@@ -4,6 +4,22 @@ All notable changes to **VeriBrain** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-07
+
+Offline Workstation Exporter & Package Tarball Guard Wave (`PRG-7`: `PM-705` + `PM-706`, `5/20 pts`; `PM-505` `PARKED`), adding human-only `veribrain bundle` and Check #9 (`package.tarball`) inside `veribrain doctor` while leaving the `7`-tool MCP server and `Zone A` compilation unchanged (`$0.00/mo` runtime, zero new runtime dependencies in `package.json`).
+
+### Added & Changed
+
+- **Human-Only Air-Gapped Workstation Exporter (`veribrain bundle`, `PM-705`):**
+  - Added `veribrain bundle --out <dir> [--client antigravity|claude-code|cursor|codex|all] [--node-path <path>] [--target-dir <path>] [--brain-dir <path>] [--repo-root <path>] [--no-deps] [--dry-run] [--force] [--format text|json]` (`src/commands/bundle.ts`, `src/cli.ts`) plus `VALID_BUNDLE_CLIENTS`, `bundleVeriBrain`, `formatBundleText`, and `Bundle*` exports (`src/types.ts`, `src/index.ts`).
+  - Strictly human-only (`Exit 4` pre-flag agent denial in `src/cli.ts` even with `--dry-run`/unknown flags, plus `isAgentEnvironment` check inside `bundleVeriBrain()`); quarantine-scans all raw string options first (`Exit 2` wins over `Exit 1`, zero secret echo); denies UNC/control/bidi/system/`VERIBRAIN_ISOLATION_SEGMENTS`/symlinked ancestors/package-root/`.git`/`.brain` outputs (`Exit 4`, preserving verified `darwin` root aliases and Windows 8.3 short paths) while validating explicit `options.packageRoot` and wrapping OS FS errors with zero raw host paths.
+  - Copies strictly `package.json`, `LICENSE`, `README.md`, optional `CHANGELOG.md`, `dist/**`, and (unless `--no-deps`) pure-FS BFS production `dependencies`/`optionalDependencies` (zero `npm` subprocess, bounded ancestor climb preserving hoisted and nested overrides cleanly via `destToRealDir` collision detection, symlink escape `Exit 4`, zero `.bin`/devDeps/`.brain`/`.git`/`src`/`tests`/`benchmarks`/`.env`), emits escaped `configs/*` (`<BUNDLE_DIR>` default), `<= 80`-col `OFFLINE-SETUP.txt`, and deterministic canonical `manifest.sha256.json` (`--dry-run` zero writes, `--force` safe overwrite guard requiring regular `manifest.sha256.json`), with `12`-line `bundle --help`, `20`-line `--help` (`mcp / bundle`), `/src/commands/bundle.ts` in `.github/CODEOWNERS`, `|bundle` in `SAFE_CLAIM_ID_RE`, and `1.7.0` package/CLI/MCP parity.
+- **Package Tarball `.brain/` Exposure Guard (`doctor` Check #9: `package.tarball`, `PM-706`):**
+  - Added `package.tarball` (`packaging` tier, strictly read-only, bounded `<= 256 KiB` `package.json` & `<= 64 KiB` `.npmignore`, symlink `Exit 4` confinement) inside `veribrain doctor` (`src/commands/doctor.ts`, `src/types.ts`).
+  - Returns `INFO` when `package.json` is absent or `private: true` (preserving `L0`–`L4` maturity scores), `PASS` when `"files"` allowlist or `.npmignore` excludes `.brain/`, and `WARN` (`Exit 1` under `--strict`) when `.brain/` would leak into an npm tarball (including `**/.brain/` allowlists and `.npmignore` subpath negations such as `!.brain/...`).
+- **Documentation Updated (`v1.7.0`):**
+  - Updated [`README.md`](./README.md), [`docs/user-guide.md`](./docs/user-guide.md), [`docs/user-guide-plain-english.md`](./docs/user-guide-plain-english.md), and [`docs/mcp-clients.md`](./docs/mcp-clients.md) for `veribrain bundle --out ../veribrain-offline`, offline Node 24 Portable workstation workflows, and the `9`-check `doctor` report.
+
 ## [1.6.0] - 2026-12-06
 
 Multi-Repo Fleet ROI Rollup & General-Audience Documentation Wave (`PRG-6`: `PM-703`, `3/20 pts`; `PM-505` `PARKED`), adding read-only human-only `veribrain stats --repos <csv>` and rewriting VeriBrain's primary GitHub documentation for general & semi-technical readers while keeping the `7`-tool MCP server and `Zone A` compilation unchanged (`$0.00/mo` runtime, zero new runtime dependencies in `package.json`).

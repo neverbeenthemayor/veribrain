@@ -1,4 +1,4 @@
-# VeriBrain Local `stdio` MCP Client Setup (`v1.6.0`)
+# VeriBrain Local `stdio` MCP Client Setup (`v1.7.0`)
 
 VeriBrain connects to your AI coding tools through **MCP (Model Context Protocol)** over your local machine (`stdio`) — meaning your project rules never leave your computer, there is no hosted cloud server, and AI tools never receive direct write access to signed rules or test truth.
 
@@ -84,7 +84,21 @@ Because Antigravity shares one global config across workspaces, add one named se
 ### Offline / Restricted Workstation Setup
 If a work machine blocks GitHub, blocks global `npm install`, or lacks system Node.js (`>= 24.0.0`):
 1. Extract the official **Node.js 24 LTS Portable `.zip`** into a user-writable folder (e.g., `C:/tools/node-v24-win-x64/`) — zero admin rights required.
-2. Transfer either a built VeriBrain folder (`dist/` + `node_modules/`) or an offline `veribrain-1.6.0.tgz` bundle onto the workstation, then point your MCP config straight at **`node.exe`** and **`dist/cli.js`** (no registry lookup needed):
+2. On a connected machine (or local clone), run **`veribrain bundle`** to export a self-contained offline folder with `dist/`, production `node_modules/`, ready-to-copy client configs under `configs/`, `OFFLINE-SETUP.txt`, and a deterministic `manifest.sha256.json`:
+
+```bash
+npx veribrain bundle \
+  --out ../veribrain-offline \
+  --client all \
+  --node-path "C:/tools/node-v24-win-x64/node.exe" \
+  --target-dir "C:/tools/veribrain" \
+  --brain-dir "C:/Projects/myrepo/.brain" \
+  --repo-root "C:/Projects/myrepo"
+```
+
+*(Pass `--no-deps` to export configs/manifest/`dist/` cleanly without `node_modules`, `--dry-run` to preview without writing, or `--force` to refresh an existing VeriBrain bundle.)*
+
+3. Copy the exported folder to `C:/tools/veribrain` and paste the generated config for your tool (`configs/antigravity.mcp_config.json`, `configs/claude-code.mcp.json`, `configs/cursor.mcp.json`, or `configs/codex.config.toml`):
 
 **JSON (Antigravity / Claude Code / Cursor):**
 ```json
@@ -119,7 +133,7 @@ args = ["C:/tools/veribrain/dist/cli.js", "mcp", "--brain-dir", "C:/Projects/myr
 | `veribrain_status` | **Read-Only** (`readOnlyHint: true`) | Reads `.brain/` | Reports `.brain/` health, counts, `scars.md` byte budget, expired counts, pending scar proposals, and `veribrain eval` verdict |
 | `veribrain_stats` | **Read-Only** (`readOnlyHint: true`) | Reads single-repo `.brain/` & `.metrics.jsonl` | Reports opt-in single-repo compile telemetry, Zone `A0` prefix reuse, baseline doc compression, and methodology notes (`since`, `format`); single-repo confined |
 
-*(Multi-repo fleet rollup `veribrain stats --repos <csv>` is intentionally human-only on the CLI and is NOT exposed via MCP.)*
+*(Multi-repo fleet rollup `veribrain stats --repos <csv>` and offline bundler `veribrain bundle` are intentionally human-only on the CLI and are NOT exposed via MCP.)*
 
 ---
 
@@ -127,4 +141,4 @@ args = ["C:/tools/veribrain/dist/cli.js", "mcp", "--brain-dir", "C:/Projects/myr
 
 - **Strict `stdio` Purity:** `veribrain mcp` emits strictly JSON-RPC frames on `stdout`; operational errors go only to `stderr`.
 - **Zero Secret Echo:** Any secret or unwhitelisted PII passed to MCP tools returns `{ isError: true }` with redacted identifiers and zero raw secret characters.
-- **Human-in-the-Loop Governance (`v1.6.0`):** Agents can only read context, browse claims/stats, and propose Tier 3 hypotheses or scar candidates. Humans author/sign Tier 1 rules via `veribrain decide` / `veribrain sign`, promote via `veribrain promote <HYP-ID>`, sweep expired entries via `veribrain prune`, inspect maturity via `veribrain doctor`, run fleet rollups via `veribrain stats --repos <csv>`, dry-run prose via `veribrain lint-text <file>`, audit doc citations via `veribrain check-citations`, install Git hooks via `veribrain hooks install`, and verify mirrors via `veribrain eval --strict --check-mirror`.
+- **Human-in-the-Loop Governance (`v1.7.0`):** Agents can only read context, browse claims/stats, and propose Tier 3 hypotheses or scar candidates. Humans author/sign Tier 1 rules via `veribrain decide` / `veribrain sign`, promote via `veribrain promote <HYP-ID>`, sweep expired entries via `veribrain prune`, inspect maturity & tarball safety via `veribrain doctor`, run fleet rollups via `veribrain stats --repos <csv>`, export offline workstation bundles via `veribrain bundle --out <dir>`, dry-run prose via `veribrain lint-text <file>`, audit doc citations via `veribrain check-citations`, install Git hooks via `veribrain hooks install`, and verify mirrors via `veribrain eval --strict --check-mirror`.

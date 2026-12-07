@@ -2,7 +2,13 @@ import { lstatSync, readdirSync, readFileSync, realpathSync, type Stats } from "
 import path from "node:path";
 import { compileContext } from "../compiler.js";
 import { isMetricsEnabled, readMetricEvents } from "../metrics.js";
-import { compareAscii, toPlainAscii, truncateAscii, wrapAsciiLines } from "../normalize.js";
+import {
+  compareAscii,
+  normalizeLf,
+  toPlainAscii,
+  truncateAscii,
+  wrapAsciiLines,
+} from "../normalize.js";
 import { assertQuarantineClean } from "../quarantine.js";
 import { hasControlOrBidiChars } from "../sanitize.js";
 import {
@@ -51,6 +57,8 @@ const MAX_TEXT_COLS = 80;
 const MAX_TEXT_LINES = 30;
 const MAX_HOOK_READ_BYTES = 64 * 1024;
 const MAX_GIT_META_READ_BYTES = 8 * 1024;
+const MAX_PACKAGE_JSON_BYTES = 256 * 1024;
+const MAX_NPMIGNORE_BYTES = 64 * 1024;
 
 function normalizePathCmp(p: string): string {
   const resolved = path.resolve(p);
@@ -632,13 +640,263 @@ function makeSkippedDependentChecks(reason: string): DoctorCheck[] {
     { id: "tier3.hypotheses", tier: "tier3" },
     { id: "telemetry.stats", tier: "telemetry" },
   ];
-  return specs.map((s) => ({
+  const skipped: DoctorCheck[] = specs.map((s) => ({
     id: s.id,
     tier: s.tier,
     status: "INFO",
     summary: `skipped (${reason})`,
     fix: [],
   }));
+  skipped.push({
+    id: "package.tarball",
+    tier: "packaging",
+    status: "INFO",
+    summary:
+      reason === "no .brain/config.json"
+        ? "Packaging check skipped until .brain/ is initialized."
+        : `skipped (${reason})`,
+    fix: [],
+  });
+  return skipped;
+}
+
+function normalizePackPattern(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^(?:\.\/|\/)+/, "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
+}
+
+const BRAIN_SPECIFIC_PATTERNS = new Set([
+  ".brain",
+  ".brain/*",
+  ".brain/**",
+  "**/.brain",
+  "**/.brain/*",
+  "**/.brain/**",
+  ".*",
+  "**/.*",
+]);
+
+const FILES_ALLOW_BRAIN_WILDCARDS = new Set([
+  "*",
+  "**",
+  "**/*",
+  ".",
+  ".*",
+  ".*/*",
+  ".**",
+  "*/**",
+  "**/.*",
+]);
+
+function filesAllowlistIncludesBrain(rules: readonly string[]): boolean {
+  let includesBrain = false;
+  for (const rawRule of rules) {
+    const trimmed = rawRule.trim();
+    if (trimmed.length === 0) {
+      continue;
+    }
+    const isNegated = trimmed.startsWith("!");
+    const norm = normalizePackPattern(isNegated ? trimmed.slice(1) : trimmed);
+    if (norm.length === 0) {
+      continue;
+    }
+    if (isNegated) {
+      if (BRAIN_SPECIFIC_PATTERNS.has(norm)) {
+        includesBrain = false;
+      }
+    } else if (
+      BRAIN_SPECIFIC_PATTERNS.has(norm) ||
+      FILES_ALLOW_BRAIN_WILDCARDS.has(norm) ||
+      norm.startsWith(".brain/") ||
+      norm.startsWith("**/.brain/")
+    ) {
+      includesBrain = true;
+    }
+  }
+  return includesBrain;
+}
+
+function npmIgnoreExcludesBrain(content: string): boolean {
+  let excluded = false;
+  for (const rawLine of normalizeLf(content).split("\n")) {
+    const trimmed = rawLine.trim();
+    if (trimmed.length === 0 || trimmed.startsWith("#")) {
+      continue;
+    }
+    const isNegated = trimmed.startsWith("!");
+    const norm = normalizePackPattern(isNegated ? trimmed.slice(1) : trimmed);
+    if (norm.length === 0) {
+      continue;
+    }
+    if (BRAIN_SPECIFIC_PATTERNS.has(norm)) {
+      excluded = !isNegated;
+    } else if (isNegated && (norm.startsWith(".brain/") || norm.startsWith("**/.brain/"))) {
+      excluded = false;
+    }
+  }
+  return excluded;
+}
+
+function inspectConfinedRepoRootFile(
+  realRepoRoot: string,
+  fileName: "package.json" | ".npmignore",
+): { exists: boolean; filePath: string; size: number } {
+  const filePath = path.join(realRepoRoot, fileName);
+  const st = lstatOrNull(filePath);
+  if (st === null) {
+    return { exists: false, filePath, size: 0 };
+  }
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw new VeriBrainError({
+      exitCode: EXIT_PROVENANCE_VIOLATION,
+      code: "PROVENANCE_VIOLATION",
+      claimId: "doctor",
+      rule: "path_confinement_violation",
+      detail: `${fileName} must be a regular non-symlink file inside the repository root.`,
+      fix: `Replace symlinked or non-regular ${fileName} with a regular file.`,
+    });
+  }
+  let realFile: string;
+  try {
+    realFile = realpathSync(filePath);
+  } catch {
+    throw new VeriBrainError({
+      exitCode: EXIT_PROVENANCE_VIOLATION,
+      code: "PROVENANCE_VIOLATION",
+      claimId: "doctor",
+      rule: "path_confinement_violation",
+      detail: `Unable to resolve canonical path for ${fileName}.`,
+      fix: `Keep ${fileName} as a regular local file inside the repository root.`,
+    });
+  }
+  if (
+    normalizePathCmp(realFile) !== normalizePathCmp(filePath) ||
+    normalizePathCmp(path.dirname(realFile)) !== normalizePathCmp(realRepoRoot) ||
+    isUncOrDevicePath(realFile) ||
+    isBlockedSystemOrIsolationPath(realFile)
+  ) {
+    throw new VeriBrainError({
+      exitCode: EXIT_PROVENANCE_VIOLATION,
+      code: "PROVENANCE_VIOLATION",
+      claimId: "doctor",
+      rule: "path_confinement_violation",
+      detail: `${fileName} resolved outside repository root confinement.`,
+      fix: `Keep ${fileName} strictly inside the repository root.`,
+    });
+  }
+  return { exists: true, filePath: realFile, size: st.size };
+}
+
+function evaluatePackageTarballCheck(realRepoRoot: string): DoctorCheck {
+  const pkgFile = inspectConfinedRepoRootFile(realRepoRoot, "package.json");
+  const npmIgnoreFile = inspectConfinedRepoRootFile(realRepoRoot, ".npmignore");
+
+  if (!pkgFile.exists) {
+    return {
+      id: "package.tarball",
+      tier: "packaging",
+      status: "INFO",
+      summary: "No package.json (not an npm package).",
+      fix: [],
+    };
+  }
+
+  if (pkgFile.size > MAX_PACKAGE_JSON_BYTES) {
+    return {
+      id: "package.tarball",
+      tier: "packaging",
+      status: "WARN",
+      summary: "package.json is unreadable or invalid JSON.",
+      fix: ["Fix JSON syntax in package.json"],
+    };
+  }
+
+  let parsedPkg: unknown;
+  try {
+    parsedPkg = JSON.parse(readFileSync(pkgFile.filePath, "utf8"));
+  } catch {
+    return {
+      id: "package.tarball",
+      tier: "packaging",
+      status: "WARN",
+      summary: "package.json is unreadable or invalid JSON.",
+      fix: ["Fix JSON syntax in package.json"],
+    };
+  }
+
+  if (parsedPkg === null || typeof parsedPkg !== "object" || Array.isArray(parsedPkg)) {
+    return {
+      id: "package.tarball",
+      tier: "packaging",
+      status: "WARN",
+      summary: "package.json is unreadable or invalid JSON.",
+      fix: ["Fix JSON syntax in package.json"],
+    };
+  }
+
+  const pkgObj = parsedPkg as Record<string, unknown>;
+  const rawFiles = pkgObj.files;
+  if (
+    Array.isArray(rawFiles) &&
+    rawFiles.length > 0 &&
+    rawFiles.every((entry): entry is string => typeof entry === "string")
+  ) {
+    if (filesAllowlistIncludesBrain(rawFiles)) {
+      return {
+        id: "package.tarball",
+        tier: "packaging",
+        status: "WARN",
+        summary: 'package.json "files" allowlist may include .brain/.',
+        fix: ['Remove .brain/ or wildcard from "files" in package.json (or add "!.brain/**")'],
+      };
+    }
+    return {
+      id: "package.tarball",
+      tier: "packaging",
+      status: "PASS",
+      summary: 'package.json "files" allowlist excludes .brain/.',
+      fix: [],
+    };
+  }
+
+  if (npmIgnoreFile.exists && npmIgnoreFile.size <= MAX_NPMIGNORE_BYTES) {
+    try {
+      const npmIgnoreContent = readFileSync(npmIgnoreFile.filePath, "utf8");
+      if (npmIgnoreExcludesBrain(npmIgnoreContent)) {
+        return {
+          id: "package.tarball",
+          tier: "packaging",
+          status: "PASS",
+          summary: ".npmignore excludes .brain/ from npm tarballs.",
+          fix: [],
+        };
+      }
+    } catch {
+      // Fall through to missing exclusion warning/info below.
+    }
+  }
+
+  if (pkgObj.private === true) {
+    return {
+      id: "package.tarball",
+      tier: "packaging",
+      status: "INFO",
+      summary: 'Private pkg: no "files"/.npmignore; pack adds .brain/.',
+      fix: ['Add ".brain/" to .npmignore (or set "files" allowlist in package.json)'],
+    };
+  }
+
+  return {
+    id: "package.tarball",
+    tier: "packaging",
+    status: "WARN",
+    summary: 'No "files"/.npmignore; npm publish may bundle .brain/.',
+    fix: ['Set explicit "files" allowlist in package.json or add ".brain/" to .npmignore'],
+  };
 }
 
 function computeMaturity(params: {
@@ -1553,6 +1811,9 @@ export function runDoctor(options: DoctorOptions = {}): DoctorResult {
       fix: [],
     });
   }
+
+  // Check 9: package.tarball (PM-706 read-only npm tarball .brain/ exposure guard)
+  checks.push(evaluatePackageTarballCheck(realRepoRoot));
 
   const maturity = computeMaturity({
     brainPresent: true,
