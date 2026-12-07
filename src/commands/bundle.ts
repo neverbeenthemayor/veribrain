@@ -14,7 +14,11 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compareAscii, sha256Hex, toPlainAscii, truncateAscii } from "../normalize.js";
-import { assertQuarantineClean, scanTextForQuarantine } from "../quarantine.js";
+import {
+  assertPathOptionQuarantineClean,
+  assertQuarantineClean,
+  scanTextForQuarantine,
+} from "../quarantine.js";
 import { hasControlOrBidiChars, stripControlAndBidiChars } from "../sanitize.js";
 import {
   isAgentEnvironment,
@@ -1397,17 +1401,28 @@ export function bundleVeriBrain(options: BundleOptions): BundleResult {
   }
 
   // 2. Quarantine-scan ALL raw string inputs BEFORE missing-flag, enum, or confinement checks (Exit 2 wins!)
-  const rawOptionFields: ReadonlyArray<[string | undefined, string]> = [
+  const pathOptionFields: ReadonlyArray<[string | undefined, string]> = [
     [options.out, "out"],
-    [options.client, "client"],
     [options.nodePath, "node_path"],
     [options.targetDir, "target_dir"],
     [options.brainDir, "brain_dir"],
     [options.repoRoot, "repo_root"],
-    [options.format, "format"],
     [options.packageRoot, "package_root"],
   ];
-  for (const [rawVal, field] of rawOptionFields) {
+  for (const [rawVal, field] of pathOptionFields) {
+    if (rawVal !== undefined) {
+      assertPathOptionQuarantineClean(String(rawVal), {
+        claimId: "bundle",
+        field,
+        allowHashRefExemption: false,
+      });
+    }
+  }
+  const enumOptionFields: ReadonlyArray<[string | undefined, string]> = [
+    [options.client, "client"],
+    [options.format, "format"],
+  ];
+  for (const [rawVal, field] of enumOptionFields) {
     if (rawVal !== undefined) {
       assertQuarantineClean(String(rawVal), {
         claimId: "bundle",
@@ -1575,6 +1590,30 @@ export function bundleVeriBrain(options: BundleOptions): BundleResult {
   }
 
   // 7. Generate client configs & OFFLINE-SETUP.txt (quarantine-scrubbed fail-closed!)
+  const normalizedTarget = targetDir.replace(/\\/g, "/").replace(/\/+$/, "") || "<BUNDLE_DIR>";
+  const cliEntry = `${normalizedTarget}/dist/cli.js`;
+  const validatedConfigValues = [nodePath, cliEntry, brainDirArg, repoRootArg];
+  const allowedConfigPathTokens = new Set<string>();
+  const entropyTokenRe = /[0-9A-Za-z+/=._:@&-]{32,}/g;
+  for (const val of validatedConfigValues) {
+    assertPathOptionQuarantineClean(val, {
+      claimId: "bundle",
+      field: "config",
+      allowHashRefExemption: false,
+    });
+    for (const renderedForm of [val, JSON.stringify(val), escapeTomlString(val)]) {
+      entropyTokenRe.lastIndex = 0;
+      let match = entropyTokenRe.exec(renderedForm);
+      while (match !== null) {
+        const trimmedToken = match[0].replace(/^[.:@&-]+/, "").replace(/[.:@&-]+$/, "");
+        if (trimmedToken.length >= 32) {
+          allowedConfigPathTokens.add(trimmedToken.toLowerCase());
+        }
+        match = entropyTokenRe.exec(renderedForm);
+      }
+    }
+  }
+
   const generatedConfigs = generateClientConfigs({
     client,
     nodePath,
@@ -1588,6 +1627,7 @@ export function bundleVeriBrain(options: BundleOptions): BundleResult {
       claimId: "bundle",
       field: "config",
       allowHashRefExemption: false,
+      allowlistedHashTokens: allowedConfigPathTokens,
     });
     plannedFiles.set(cfg.relPath, Buffer.from(cfg.content, "utf8"));
     configsGeneratedPaths.push(cfg.relPath);

@@ -27,7 +27,11 @@ import {
 } from "./commands/stats.js";
 import { compileContext, formatCompiledMarkdown } from "./compiler.js";
 import { truncateAscii, wrapAsciiLines } from "./normalize.js";
-import { assertQuarantineClean, scanTextForQuarantine } from "./quarantine.js";
+import {
+  assertPathOptionQuarantineClean,
+  assertQuarantineClean,
+  scanTextForQuarantine,
+} from "./quarantine.js";
 import {
   INVALID_ENV_FIX_HINT,
   isAgentEnvironment,
@@ -74,7 +78,7 @@ import {
   type ZoneALayout,
 } from "./types.js";
 
-const CLI_VERSION = "1.7.1";
+const CLI_VERSION = "1.7.2";
 const MAX_COLS = 80;
 
 const HELP_TEXT = [
@@ -1308,7 +1312,7 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
         }
         if (mirrorDirs !== undefined) {
           for (const rawMirror of mirrorDirs) {
-            assertQuarantineClean(rawMirror, {
+            assertPathOptionQuarantineClean(rawMirror, {
               claimId: "prune",
               field: "mirror_dir",
               allowHashRefExemption: false,
@@ -1551,7 +1555,7 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
 
         // Quarantine-scan ALL raw flag inputs BEFORE enum/empty/limit/compatibility checks (Exit 2 wins!)
         if (rawReposFlag !== undefined) {
-          assertQuarantineClean(rawReposFlag, {
+          assertPathOptionQuarantineClean(rawReposFlag, {
             claimId: "stats",
             field: "repos",
             allowHashRefExemption: false,
@@ -1572,7 +1576,7 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
           });
         }
         if (rawBaselinePaths !== undefined) {
-          assertQuarantineClean(rawBaselinePaths, {
+          assertPathOptionQuarantineClean(rawBaselinePaths, {
             claimId: "stats",
             field: "baseline_paths",
             allowHashRefExemption: false,
@@ -1580,14 +1584,14 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
         }
         // P3-PRG6-2: Quarantine-check raw --brain-dir and --repo-root BEFORE incompatible_fleet_flags (Exit 2 wins uniformly)
         if (brainDir !== undefined) {
-          assertQuarantineClean(brainDir, {
+          assertPathOptionQuarantineClean(brainDir, {
             claimId: "stats",
             field: "brain_dir",
             allowHashRefExemption: false,
           });
         }
         if (repoRoot !== undefined) {
-          assertQuarantineClean(repoRoot, {
+          assertPathOptionQuarantineClean(repoRoot, {
             claimId: "stats",
             field: "repo_root",
             allowHashRefExemption: false,
@@ -1853,16 +1857,27 @@ export function runCli(argv: readonly string[], customIo?: Partial<CliIo>): Exit
         const rawNodePathFlag = getStringFlag(flags, "node-path");
         const rawTargetDirFlag = getStringFlag(flags, "target-dir");
         const rawFormatFlag = getStringFlag(flags, "format");
-        const rawFlagPairs: ReadonlyArray<[string | undefined, string]> = [
+        const pathFlagPairs: ReadonlyArray<[string | undefined, string]> = [
           [rawOutFlag, "out"],
-          [rawClientFlag, "client"],
           [rawNodePathFlag, "node_path"],
           [rawTargetDirFlag, "target_dir"],
           [brainDir, "brain_dir"],
           [repoRoot, "repo_root"],
+        ];
+        for (const [val, field] of pathFlagPairs) {
+          if (val !== undefined) {
+            assertPathOptionQuarantineClean(val, {
+              claimId: "bundle",
+              field,
+              allowHashRefExemption: false,
+            });
+          }
+        }
+        const enumFlagPairs: ReadonlyArray<[string | undefined, string]> = [
+          [rawClientFlag, "client"],
           [rawFormatFlag, "format"],
         ];
-        for (const [val, field] of rawFlagPairs) {
+        for (const [val, field] of enumFlagPairs) {
           if (val !== undefined) {
             assertQuarantineClean(val, {
               claimId: "bundle",

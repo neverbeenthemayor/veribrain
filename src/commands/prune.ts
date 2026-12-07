@@ -14,7 +14,7 @@ import {
 import path from "node:path";
 import { atomicWriteUtf8, resolveEffectiveMirrorDirs, syncMirrorFiles } from "../mirror.js";
 import { compareAscii, normalizeLf, toPlainAscii, truncateAscii } from "../normalize.js";
-import { assertQuarantineClean } from "../quarantine.js";
+import { assertPathOptionQuarantineClean, assertQuarantineClean } from "../quarantine.js";
 import { hasControlOrBidiChars, isValidRepoRelativeTestRef } from "../sanitize.js";
 import {
   assertHumanProvenance,
@@ -1106,7 +1106,7 @@ export function pruneBrain(options: PruneOptions = {}): PruneResult {
   }
   if (options.mirrorDirs !== undefined) {
     for (const rawMirrorDir of options.mirrorDirs) {
-      assertQuarantineClean(String(rawMirrorDir), {
+      assertPathOptionQuarantineClean(String(rawMirrorDir), {
         claimId: "prune",
         field: "mirror_dir",
         allowHashRefExemption: false,

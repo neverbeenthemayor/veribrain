@@ -132,7 +132,7 @@ afterEach(() => {
   }
 });
 
-describe("PRG-7 (v1.7.1) Unit Suite: PM-705 veribrain bundle + PM-706 doctor package.tarball", () => {
+describe("PRG-7 (v1.7.2) Unit Suite: PM-705 veribrain bundle + PM-706 doctor package.tarball", () => {
   it("PM-705: proves --dry-run zero-write invariance, exports --no-deps and prod-deps bundles with deterministic SHA-256 manifest, excludes dev/repo files, and leaks zero host paths", () => {
     const holder = makeTempDir();
     const dryOut = path.join(holder, "dry-bundle");
@@ -146,7 +146,7 @@ describe("PRG-7 (v1.7.1) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     expect(dryRes.ok).toBe(true);
     expect(dryRes.dry_run).toBe(true);
     expect(dryRes.includes_deps).toBe(false);
-    expect(dryRes.veribrain_version).toBe("1.7.1");
+    expect(dryRes.veribrain_version).toBe("1.7.2");
     expect(dryRes.out_label).toBe("dry-bundle");
     expect(dryRes.configs_generated).toEqual([
       "configs/antigravity.mcp_config.json",
@@ -190,7 +190,7 @@ describe("PRG-7 (v1.7.1) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
 
     const manifest = JSON.parse(manifestRaw1) as BundleManifest;
     expect(manifest.schema_version).toBe("1.0");
-    expect(manifest.veribrain_version).toBe("1.7.1");
+    expect(manifest.veribrain_version).toBe("1.7.2");
     expect(manifest.includes_deps).toBe(true);
     expect(manifest.file_count).toBe(manifest.files.length);
 
@@ -237,7 +237,7 @@ describe("PRG-7 (v1.7.1) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     expect(setupText).toContain("     node dist/cli.js --version");
     expect(setupText).toContain("  - configs/antigravity.mcp_config.json");
     expect(setupText).toContain("manifest.sha256.json");
-    expect(setupText).toContain("veribrain 1.7.1");
+    expect(setupText).toContain("veribrain 1.7.2");
     expect(setupText).not.toContain(holder);
     expect(setupText).not.toContain(REPO_ROOT);
     for (const line of setupText.trimEnd().split("\n")) {
@@ -323,7 +323,7 @@ describe("PRG-7 (v1.7.1) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     // Symlinked manifest.sha256.json with --force -> Exit 4
     const extDir = makeTempDir("vb-prg7-ext-");
     const extManifest = path.join(extDir, "manifest.sha256.json");
-    writeFileSync(extManifest, '{"veribrain_version":"1.7.1"}\n', "utf8");
+    writeFileSync(extManifest, '{"veribrain_version":"1.7.2"}\n', "utf8");
     const symManDir = path.join(holder, "sym-manifest-dir");
     mkdirSync(symManDir, { recursive: true });
     if (trySymlinkFileOrDir(extManifest, path.join(symManDir, "manifest.sha256.json"), extDir)) {
@@ -469,7 +469,7 @@ describe("PRG-7 (v1.7.1) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     expect(globalHelp.code).toBe(EXIT_OK);
     const globalLines = globalHelp.stdout.trimEnd().split("\n");
     expect(globalLines.length).toBeLessThanOrEqual(20);
-    expect(globalHelp.stdout).toContain("veribrain v1.7.1");
+    expect(globalHelp.stdout).toContain("veribrain v1.7.2");
     expect(globalHelp.stdout).toContain("mcp / bundle");
     for (const line of globalLines) {
       expect(line.length).toBeLessThanOrEqual(80);
@@ -495,7 +495,7 @@ describe("PRG-7 (v1.7.1) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     const makeSyntheticPkg = (
       pkgDir: string,
       deps: Record<string, string>,
-      version = "1.7.1",
+      version = "1.7.2",
     ): void => {
       mkdirSync(path.join(pkgDir, "dist"), { recursive: true });
       writeFileSync(
@@ -968,8 +968,52 @@ describe("PRG-7 (v1.7.1) Unit Suite: PM-705 veribrain bundle + PM-706 doctor pac
     const parsed = JSON.parse(res.stdout) as BundleResult;
     expect(parsed.ok).toBe(true);
     expect(parsed.dry_run).toBe(true);
-    expect(parsed.veribrain_version).toBe("1.7.1");
+    expect(parsed.veribrain_version).toBe("1.7.2");
     expect(parsed.manifest.files.length).toBe(parsed.file_count);
     expect(existsSync(outDir)).toBe(false);
   }, 60_000);
+
+  it("v1.7.2 regression: bundleVeriBrain accepts valid POSIX and forward-slash --node-path/--target-dir values in configs/* while rejecting adversarial AWS keys", () => {
+    const holder = makeTempDir("vb-prg7-posix-cfg-");
+
+    const posixRes = bundleVeriBrain({
+      out: path.join(holder, "posix-out"),
+      dryRun: true,
+      noDeps: true,
+      nodePath: "/home/JaneDoe/tools/node-v24.13.0-linux-x64/bin/node",
+      targetDir: "/home/JaneDoe/Projects/AcmeApp2026Staging/veribrain-offline",
+      packageRoot: REPO_ROOT,
+      envVars: cleanEnv(),
+    });
+    expect(posixRes.ok).toBe(true);
+    expect(posixRes.configs_generated).toHaveLength(4);
+
+    const winFwdRes = bundleVeriBrain({
+      out: path.join(holder, "winfwd-out"),
+      dryRun: true,
+      noDeps: true,
+      nodePath: "C:/tools/node-v24.13.0-win-x64/node.exe",
+      targetDir: "C:/Users/JaneDoe/Projects/AcmeApp2026Staging/veribrain-offline",
+      packageRoot: REPO_ROOT,
+      envVars: cleanEnv(),
+    });
+    expect(winFwdRes.ok).toBe(true);
+    expect(winFwdRes.configs_generated).toHaveLength(4);
+
+    let awsErr: unknown;
+    try {
+      bundleVeriBrain({
+        out: path.join(holder, "aws-denied-out"),
+        dryRun: true,
+        noDeps: true,
+        targetDir: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        packageRoot: REPO_ROOT,
+        envVars: cleanEnv(),
+      });
+    } catch (err) {
+      awsErr = err;
+    }
+    expect(awsErr).toBeInstanceOf(VeriBrainError);
+    expect((awsErr as VeriBrainError).exitCode).toBe(EXIT_QUARANTINE_VIOLATION);
+  });
 });

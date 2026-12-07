@@ -1,6 +1,6 @@
 {
   "name": "veribrain",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Zero-dollar deterministic, provenance-verified context compiler and local stdio MCP shared brain for multi-agent engineering",
   "license": "MIT",
   "author": "Ian Mayor",

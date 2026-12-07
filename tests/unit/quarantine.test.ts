@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertPathOptionQuarantineClean,
   assertQuarantineClean,
   createQuarantineError,
   isSafeHostnameToken,
@@ -391,5 +392,128 @@ describe("quarantine scrubber", () => {
       { line: 3, rule: "gcp_api_key" },
       { line: 4, rule: "high_entropy_secret" },
     ]);
+  });
+
+  it("v1.7.2 regression: assertPathOptionQuarantineClean normalizes slash tokenization across POSIX/Windows paths while blocking embedded secrets", () => {
+    const cleanPosixPaths = [
+      "/tmp/vb-prg7-unit-aB3x9Z/fs-err-target/blocked-child",
+      "/tmp/vb-prg7-stdout-drain-Q9X4K2/dry-json-drain",
+      "/Users/JaneDoe/Projects/SampleWorkspace2026Staging/veribrain-offline",
+      "/home/JaneDoe/tools/node-v24.13.0-linux-x64/bin/node",
+      "C:/tools/node-v24.13.0-win-x64/node.exe",
+      "/Users/dev/MyAWSProject/veribrain-offline",
+      "/tmp/vb-a1B2c3/repo1,/tmp/vb-x9Y8z7/repo2",
+    ];
+    for (const cleanPath of cleanPosixPaths) {
+      expect(() =>
+        assertPathOptionQuarantineClean(cleanPath, {
+          claimId: "bundle",
+          field: "out",
+          allowHashRefExemption: false,
+        }),
+      ).not.toThrow();
+    }
+
+    const blockedPathPayloads: Array<{ label: string; value: string }> = [
+      {
+        label: "explicit_gcp_key",
+        value: ["/tmp/vb-prg7/", "AIza", "SySecretKey12345678901234567890/out"].join(""),
+      },
+      {
+        label: "explicit_pii_email",
+        value: "/home/alice@corp.com/out",
+      },
+      {
+        label: "bare_high_entropy_no_slash",
+        value: "K9mP2xQ7vL4nR8wT1yB6zC3fH5jD0sA2E8uG4qW9",
+      },
+      {
+        label: "base64_with_plus_and_equals",
+        value: "AbCdEfGhIjKlMnOpQrSt/UvWxYz0123456789+==",
+      },
+      {
+        label: "fullwidth_base64_with_plus_and_equals",
+        value: "AbCdEfGhIjKlMnOpQrSt/UvWxYz0123456789\uFF0B\uFF1D\uFF1D",
+      },
+      {
+        label: "slash_split_48char_base64",
+        value: "xK9mP2qR5vW8zL1nB4dF7hJ0/cM3tY6uA9eG2kN5pS8vX1zC",
+      },
+      {
+        label: "zw_obfuscated_slash_split_48char_base64",
+        value: "xK9mP2qR5vW8\u200BzL1nB4dF7hJ0/cM3tY6uA9eG2kN5pS8vX1zC",
+      },
+      {
+        label: "high_entropy_32plus_segment",
+        value: "/tmp/vb-prg7/xK9mP2qR5vW8zL1nB4dF7hJ0cM3tY6uA9eG2kN5p/out",
+      },
+      {
+        label: "slash_split_hex_secret",
+        value: "0123456789abcdef0123456789abcdef/a1b2c3d4e5f67890",
+      },
+      {
+        label: "url_with_secret_payload",
+        value: "https://example.com/tok/xK9mP2qR5vW8zL1nB4dF7hJ0cM3tY6uA9e",
+      },
+      {
+        label: "aws_40char_key",
+        value: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+      },
+      {
+        label: "aws_40char_key_prefixed",
+        value: "/tmp/wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+      },
+      {
+        label: "aws_19_20_key",
+        value: "wJalrXUtnFEMI7K8MD9/bPxRfiCY9xQ2mK4nL6pW",
+      },
+      {
+        label: "slash_split_19_19",
+        value: "xK9mP2qR5vW8zL1nB4d/cM3tY6uA9eG2kN5pS8v",
+      },
+      {
+        label: "hyphen_split_31char_seg",
+        value: "/tmp/K9mP2xQ7vL4nR8w-T1yB6zC3fH5jD0s",
+      },
+      {
+        label: "multi_slash_4x11",
+        value: "xK9mP2qR5vW/8zL1nB4dF7h/J0cM3tY6uA9/eG2kN5pS8vX",
+      },
+      {
+        label: "url_leading_space",
+        value: " https://example.com/tok/xK9mP2qR5vW8zL1nB4d",
+      },
+      {
+        label: "url_in_csv",
+        value: "./app,https://example.com/tok/xK9mP2qR5vW8zL1nB4d",
+      },
+      {
+        label: "url_s3_scheme",
+        value: "s3://bucket/xK9mP2qR5vW8zL1nB4d/cM3tY6uA9eG2kN5pS8v",
+      },
+      {
+        label: "fullwidth_slash_secret",
+        value: "xK9mP2qR5vW8zL1nB4d\uFF0FcM3tY6uA9eG2kN5pS8v",
+      },
+      {
+        label: "mixed_ascii_and_fullwidth_slash",
+        value: "/tmp/xK9mP2qR5vW8zL1nB4d\uFF0FcM3tY6uA9eG2kN5pS8v",
+      },
+    ];
+
+    for (const tc of blockedPathPayloads) {
+      let thrown: unknown;
+      try {
+        assertPathOptionQuarantineClean(tc.value, {
+          claimId: "bundle",
+          field: "out",
+          allowHashRefExemption: false,
+        });
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown, tc.label).toBeInstanceOf(VeriBrainError);
+      expect((thrown as VeriBrainError).exitCode, tc.label).toBe(EXIT_QUARANTINE_VIOLATION);
+    }
   });
 });

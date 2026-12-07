@@ -87,7 +87,7 @@ describe("PRG-3 (v1.3.0) Golden Acceptance Suite (PM-701)", () => {
       repository: { url: string };
       dependencies: Record<string, string>;
     };
-    expect(pkg.version).toBe("1.7.1");
+    expect(pkg.version).toBe("1.7.2");
     expect(pkg.bin.veribrain).toBe("dist/cli.js");
     expect(pkg.repository.url).toBe("git+https://github.com/neverbeenthemayor/veribrain.git");
     expect(Object.keys(pkg.dependencies).sort()).toEqual(["@modelcontextprotocol/sdk", "zod"]);

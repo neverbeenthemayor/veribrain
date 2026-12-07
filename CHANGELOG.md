@@ -4,6 +4,15 @@ All notable changes to **VeriBrain** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.2] - 2026-12-08
+
+POSIX/Windows Path-Option Quarantine Equivalence Hotfix (`v1.7.2`, `DEF-PRG7-2`), eliminating false-positive `high_entropy_secret` (`Exit 2`) rejections on multi-segment POSIX paths (e.g. `/tmp/vb-prg7-unit-aB3x9Z/fs-err-target/blocked-child`) while keeping all secret/PII/Base64/entropy enforcement and `Zone A` compilation unchanged (`$0.00/mo`, zero new runtime dependencies).
+
+### Fixed
+
+- **POSIX Path-Option Quarantine Equivalence (`src/quarantine.ts`, `src/index.ts`, `src/commands/bundle.ts`):** Added and exported `assertPathOptionQuarantineClean()` so filesystem path options (`--out`, `--node-path`, `--target-dir`, `--brain-dir`, `--repo-root`, `--mirror-dir`, `--repos`, `--baseline-paths`, `packageRoot`, and generated MCP `configs/*` path entries) across [`src/cli.ts`](src/cli.ts), [`src/commands/bundle.ts`](src/commands/bundle.ts), [`src/commands/stats.ts`](src/commands/stats.ts), and [`src/commands/prune.ts`](src/commands/prune.ts) tokenize `/` path separators identically to Windows `\` instead of treating multi-segment POSIX paths as a single Base64 token, while failing closed (`Exit 2`) on Base64 (`+`/`=`), AWS 40-char/multi-slash/hyphen-split keys, high-entropy subparts, explicit secrets/PII, URLs (`://`), control/bidi chars, and NFKC fullwidth slashes (`\uFF0F`).
+- **Regression Coverage & `v1.7.2` Parity:** Added POSIX path-option quarantine allow/block regression tests in `tests/unit/quarantine.test.ts` (`9/9`) plus generated MCP config `--node-path`/`--target-dir` tests in `tests/unit/prg7-bundle-packaging.test.ts` (`7/7`), and updated `v1.7.2` parity across `package.json`, `package-lock.json`, CLI, MCP, and tests.
+
 ## [1.7.1] - 2026-12-07
 
 Linux/POSIX Piped-Stdout Flush Hotfix (`v1.7.1`), fixing truncated large CLI JSON outputs in CI while keeping the `7`-tool MCP server and `Zone A` compilation unchanged (`$0.00/mo`, zero new runtime dependencies).

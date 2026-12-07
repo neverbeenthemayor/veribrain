@@ -936,3 +936,131 @@ export function assertQuarantineClean(text: string, options: QuarantineScanOptio
     throw createQuarantineError(violation, options.config);
   }
 }
+
+function charAlnumKind(ch: string): number {
+  const code = ch.charCodeAt(0);
+  if (code >= 97 && code <= 122) {
+    return 0;
+  }
+  if (code >= 65 && code <= 90) {
+    return 1;
+  }
+  if (code >= 48 && code <= 57) {
+    return 2;
+  }
+  return 3;
+}
+
+function countNonTitleTransitions(input: string): number {
+  let transitions = 0;
+  for (let i = 1; i < input.length; i += 1) {
+    const prev = charAlnumKind(input[i - 1] ?? "");
+    const cur = charAlnumKind(input[i] ?? "");
+    if (prev !== cur && !(prev === 1 && cur === 0)) {
+      transitions += 1;
+    }
+  }
+  return transitions;
+}
+
+function isSuspiciousPathOptionSubPart(part: string): boolean {
+  if (part.length < 16) {
+    return false;
+  }
+  const ent = shannonEntropy(part);
+  if (PURE_HEX_RE.test(part)) {
+    return ent >= 3.2;
+  }
+  const cls = countAlnumClasses(part);
+  const nt = countNonTitleTransitions(part);
+  if (cls >= 3 && (ent >= 4.25 || (nt >= 6 && ent >= 3.7))) {
+    return true;
+  }
+  if (cls >= 2 && /[0-9]/.test(part) && nt >= 6 && ent >= 3.8) {
+    return true;
+  }
+  return false;
+}
+
+function isSuspiciousPathOptionCompact(stem: string): boolean {
+  const compact = stem.replace(/[._-]+/g, "");
+  if (compact.length < 24) {
+    return false;
+  }
+  const ent = shannonEntropy(compact);
+  if (PURE_HEX_RE.test(compact)) {
+    return ent >= 3.3;
+  }
+  return countAlnumClasses(compact) >= 3 && ent >= 4.4 && countNonTitleTransitions(compact) >= 6;
+}
+
+function isKeyLikePathSegment(seg: string): boolean {
+  if (!/^[A-Za-z0-9]+$/.test(seg) || seg.length < 7) {
+    return false;
+  }
+  const ent = shannonEntropy(seg);
+  const cls = countAlnumClasses(seg);
+  const nt = countNonTitleTransitions(seg);
+  if (seg.length >= 16 && PURE_HEX_RE.test(seg) && ent >= 3.2) {
+    return true;
+  }
+  if (nt >= 4 && cls >= 2 && ent >= 3.0) {
+    return true;
+  }
+  if (/[A-Z]{2,}/.test(seg) && (/[a-z]/.test(seg) || /[0-9]/.test(seg)) && nt >= 2 && ent >= 2.5) {
+    return true;
+  }
+  return false;
+}
+
+export function assertPathOptionQuarantineClean(
+  rawPath: string,
+  options: QuarantineScanOptions,
+): void {
+  const rawViolation = scanTextForQuarantine(rawPath, options);
+  if (rawViolation === null) {
+    return;
+  }
+  const normalized = stripControlAndBidiChars(rawPath.normalize("NFKC"), true);
+  if (
+    rawViolation.rule !== "high_entropy_secret" ||
+    !rawPath.includes("/") ||
+    hasControlOrBidiChars(rawPath) ||
+    normalized.split("/").length !== rawPath.split("/").length ||
+    normalized.includes("+") ||
+    normalized.includes("=") ||
+    normalized.includes("://")
+  ) {
+    throw createQuarantineError(rawViolation, options.config);
+  }
+
+  // Re-scan segment-by-segment (matching Windows backslash tokenization) on both raw and normalized forms
+  assertQuarantineClean(rawPath.replace(/[\\/]+/g, " "), options);
+  assertQuarantineClean(normalized.replace(/[\\/]+/g, " "), options);
+  for (const entry of normalized.split(",")) {
+    let keyLikeCount = 0;
+    let keyLikeTotalLen = 0;
+    for (const rawSeg of entry.split(/[\\/]+/)) {
+      const seg = rawSeg.trim();
+      if (seg.length === 0) {
+        continue;
+      }
+      const stem = seg.replace(KNOWN_FILE_EXT_RE, "");
+      if (isSuspiciousPathOptionCompact(stem)) {
+        throw createQuarantineError(rawViolation, options.config);
+      }
+      for (const part of stem.split(/[._-]+/)) {
+        if (isSuspiciousPathOptionSubPart(part)) {
+          throw createQuarantineError(rawViolation, options.config);
+        }
+      }
+      if (isKeyLikePathSegment(stem)) {
+        keyLikeCount += 1;
+        keyLikeTotalLen += stem.length;
+      }
+    }
+    if (keyLikeCount >= 2 && keyLikeTotalLen >= 24) {
+      throw createQuarantineError(rawViolation, options.config);
+    }
+  }
+}

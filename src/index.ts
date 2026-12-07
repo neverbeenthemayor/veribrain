@@ -91,6 +91,7 @@ export {
   wrapAsciiLines,
 } from "./normalize.js";
 export {
+  assertPathOptionQuarantineClean,
   assertQuarantineClean,
   createQuarantineError,
   isSafeHostnameToken,

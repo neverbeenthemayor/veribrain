@@ -74,8 +74,8 @@ afterEach(() => {
   }
 });
 
-describe("PRG-7 (v1.7.1) Golden Acceptance Suite (PM-705 veribrain bundle + PM-706 doctor package.tarball)", () => {
-  it("exports a standalone deterministic offline bundle (running CLI & 7-tool stdio MCP from an isolated cwd), enforces Exit 4/2 gates, and verifies doctor package.tarball + v1.7.1 parity", async () => {
+describe("PRG-7 (v1.7.2) Golden Acceptance Suite (PM-705 veribrain bundle + PM-706 doctor package.tarball)", () => {
+  it("exports a standalone deterministic offline bundle (running CLI & 7-tool stdio MCP from an isolated cwd), enforces Exit 4/2 gates, and verifies doctor package.tarball + v1.7.2 parity", async () => {
     // 1. Version, package.json, & help parity (zero new runtime deps)
     const pkg = JSON.parse(readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")) as {
       version: string;
@@ -83,14 +83,14 @@ describe("PRG-7 (v1.7.1) Golden Acceptance Suite (PM-705 veribrain bundle + PM-7
       repository: { url: string };
       dependencies: Record<string, string>;
     };
-    expect(pkg.version).toBe("1.7.1");
+    expect(pkg.version).toBe("1.7.2");
     expect(pkg.bin.veribrain).toBe("dist/cli.js");
     expect(pkg.repository.url).toBe("git+https://github.com/neverbeenthemayor/veribrain.git");
     expect(Object.keys(pkg.dependencies).sort()).toEqual(["@modelcontextprotocol/sdk", "zod"]);
 
     const verRes = runNodeCli(DIST_CLI, ["--version"], REPO_ROOT);
     expect(verRes.status).toBe(EXIT_OK);
-    expect(verRes.stdout).toBe("veribrain 1.7.1\n");
+    expect(verRes.stdout).toBe("veribrain 1.7.2\n");
 
     const globalHelp = runNodeCli(DIST_CLI, ["--help"], REPO_ROOT);
     expect(globalHelp.status).toBe(EXIT_OK);
@@ -117,7 +117,7 @@ describe("PRG-7 (v1.7.1) Golden Acceptance Suite (PM-705 veribrain bundle + PM-7
     expect(res1.ok).toBe(true);
     expect(res1.dry_run).toBe(false);
     expect(res1.includes_deps).toBe(true);
-    expect(res1.veribrain_version).toBe("1.7.1");
+    expect(res1.veribrain_version).toBe("1.7.2");
     expect(res1.out_label).toBe("bundle-a");
 
     const exp2 = runNodeCli(DIST_CLI, ["bundle", "--out", bundle2, "--format", "json"], REPO_ROOT);
@@ -139,7 +139,7 @@ describe("PRG-7 (v1.7.1) Golden Acceptance Suite (PM-705 veribrain bundle + PM-7
 
     const standaloneVer = runNodeCli(bundledCli, ["--version"], isolatedRepo);
     expect(standaloneVer.status, standaloneVer.stderr).toBe(EXIT_OK);
-    expect(standaloneVer.stdout).toBe("veribrain 1.7.1\n");
+    expect(standaloneVer.stdout).toBe("veribrain 1.7.2\n");
 
     expect(runNodeCli(bundledCli, ["init", "--signed-by", "Ian Mayor"], isolatedRepo).status).toBe(
       EXIT_OK,

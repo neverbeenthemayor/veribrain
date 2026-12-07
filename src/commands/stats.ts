@@ -9,7 +9,11 @@ import {
 } from "../metrics.js";
 import { resolveEffectiveMirrorDirs, syncMirrorFiles } from "../mirror.js";
 import { compareAscii, toPlainAscii, truncateAscii, wrapAsciiLines } from "../normalize.js";
-import { assertQuarantineClean, scanTextForQuarantine } from "../quarantine.js";
+import {
+  assertPathOptionQuarantineClean,
+  assertQuarantineClean,
+  scanTextForQuarantine,
+} from "../quarantine.js";
 import { hasControlOrBidiChars, stripControlAndBidiChars } from "../sanitize.js";
 import {
   defaultBrainConfig,
@@ -1296,14 +1300,14 @@ export function runFleetStats(options: FleetStatsOptions): FleetStatsResult {
 
   // 2. Quarantine-scan ALL raw flag/option inputs BEFORE enum, empty-CSV, or cap checks (Exit 2 wins!)
   if (typeof options.repos === "string") {
-    assertQuarantineClean(options.repos, {
+    assertPathOptionQuarantineClean(options.repos, {
       claimId: "stats",
       field: "repos",
       allowHashRefExemption: false,
     });
   } else if (Array.isArray(options.repos)) {
     for (const rawRepo of options.repos) {
-      assertQuarantineClean(String(rawRepo), {
+      assertPathOptionQuarantineClean(String(rawRepo), {
         claimId: "stats",
         field: "repos",
         allowHashRefExemption: false,
@@ -1326,7 +1330,7 @@ export function runFleetStats(options: FleetStatsOptions): FleetStatsResult {
   }
   if (options.baselinePaths !== undefined) {
     for (const rawBaseline of options.baselinePaths) {
-      assertQuarantineClean(String(rawBaseline), {
+      assertPathOptionQuarantineClean(String(rawBaseline), {
         claimId: "stats",
         field: "baseline_paths",
         allowHashRefExemption: false,
